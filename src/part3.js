@@ -445,7 +445,7 @@ function renderOrder(){
     </section>`}).join('');
 }
 /* выбор поставщика списком: все известные поставщики, «без поставщика» и «новый…» */
-function supNames(){return [...new Set([...Object.keys(suppliers),...Object.values(items).map(i=>i.supplier).filter(Boolean)])].sort((a,b)=>a.localeCompare(b))}
+function supNames(){return [...new Set([...Object.keys(suppliers),...Object.values(items).map(i=>i.supplier).filter(Boolean)].map(canonSup))].sort((a,b)=>a.localeCompare(b))}
 function supSelect(it,attr){
   const cur=it.supplier||'';
   return `<select class="supin${cur?'':' empty'}" ${attr}="${esc(it.id)}" aria-label="${esc(t('Поставщик'))}">
@@ -459,7 +459,7 @@ function pickSup(el){
   return v;
 }
 async function setSupplier(ids,sup){
-  sup=String(sup||'').trim();const prev=ids.map(id=>({id,s:items[id].supplier||''})).filter(p=>p.s!==sup);if(!prev.length)return;
+  sup=canonSup(sup);const prev=ids.map(id=>({id,s:items[id].supplier||''})).filter(p=>p.s!==sup);if(!prev.length)return;
   try{
     const {error}=await sb.from('items').update({supplier:sup,updated_at:new Date().toISOString(),updated_by:me}).in('id',prev.map(p=>p.id));if(error)throw error;
     prev.forEach(p=>items[p.id].supplier=sup);

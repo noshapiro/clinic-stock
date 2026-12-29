@@ -85,18 +85,38 @@ async function loadAll(){
   batches=hasV2?bt.data||[]:[];moves=hasV2&&!mv.error?mv.data||[]:[];
   suppliers={};if(hasV2&&!sp.error)(sp.data||[]).forEach(s=>suppliers[s.name]=s);
   lastCount=hasV2&&lc.data&&lc.data[0]?lc.data[0].at:null;
-  if(hasV2){/* поставщик кормов = бренд: Royal Canin → Royal Canin, Hill's → Hill's */
-    const fix={};Object.values(items).forEach(it=>{if(grpOf(it)!=='Корма')return;const b=foodBrand(it);if(b!=='Другое'&&it.supplier!==b)(fix[b]=fix[b]||[]).push(it.id)});
-    const need=["Royal Canin","Hill's"].filter(n=>!suppliers[n]&&(fix[n]||Object.values(items).some(it=>it.supplier===n)));
-    if(need.length)sb.from('suppliers').upsert(need.map(name=>({name})),{onConflict:'name',ignoreDuplicates:true}).then(({error})=>{if(!error)need.forEach(n=>suppliers[n]=suppliers[n]||{name:n,channel:'whatsapp',contact:'',lang:'he'})});
-    Object.entries(fix).forEach(([b,ids])=>sb.from('items').update({supplier:b}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])items[id].supplier=b})}));
-  }
+  if(hasV2)normSuppliers();
   $('v2note').hidden=hasV2||!isAdmin;
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
   if(typeof calcListed==='function')calcListed();
   $('supList').innerHTML=[...new Set([...Object.keys(suppliers),...receipts.map(r=>r.supplier).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('');
   renderView();
   if(drawerId&&!$('drawerWrap').hidden)renderDrawer();
+}
+/* Поставщики: разные написания одного поставщика сводятся к одному имени.
+   Корма: Royal Canin → Royal Canin, Hill's → ВетМаркет. */
+const VETMARKET='וטמרקט בע"מ';
+const SUP_CANON=[[VETMARKET,/וטמרקט|vet\s*-?\s*market|ветмаркет|^hill['’]?s$/i]];
+const canonSup=s=>{s=String(s||'').trim();if(!s)return'';const c=SUP_CANON.find(([n,re])=>n!==s&&re.test(s));return c?c[0]:s};
+const FOOD_SUP={'Royal Canin':'Royal Canin',"Hill's":VETMARKET};
+async function normSuppliers(){
+  const fix={};
+  Object.values(items).forEach(it=>{let want=canonSup(it.supplier);
+    if(grpOf(it)==='Корма'){const b=foodBrand(it);if(FOOD_SUP[b])want=FOOD_SUP[b]}
+    if(want!==(it.supplier||''))(fix[want]=fix[want]||[]).push(it.id)});
+  for(const [want,ids] of Object.entries(fix)){const {error}=await sb.from('items').update({supplier:want}).in('id',ids);if(!error)ids.forEach(id=>{if(items[id])items[id].supplier=want})}
+  /* записи в справочнике поставщиков: перенести контакт на основное имя, лишние убрать */
+  const names=Object.keys(suppliers);
+  for(const [canon] of SUP_CANON){
+    const vars=names.filter(n=>n!==canon&&canonSup(n)===canon);
+    const donor=vars.map(n=>suppliers[n]).find(x=>x&&x.contact);
+    if(!suppliers[canon]||(!suppliers[canon].contact&&donor)){
+      const row={name:canon,channel:(donor||suppliers[canon]||{}).channel||'whatsapp',contact:(donor||suppliers[canon]||{}).contact||'',lang:(donor||suppliers[canon]||{}).lang||'he'};
+      const {error}=await sb.from('suppliers').upsert(row,{onConflict:'name'});if(!error)suppliers[canon]=row}
+    if(isAdmin&&vars.length){const {error}=await sb.from('suppliers').delete().in('name',vars);if(!error)vars.forEach(n=>delete suppliers[n])}
+  }
+  for(const n of Object.values(FOOD_SUP))if(!suppliers[n]&&Object.values(items).some(it=>it.supplier===n)){const {error}=await sb.from('suppliers').upsert({name:n},{onConflict:'name',ignoreDuplicates:true});if(!error)suppliers[n]={name:n,channel:'whatsapp',contact:'',lang:'he'}}
+  if(Object.keys(fix).length)renderView();
 }
 let reloadT=null;
 const reload=()=>{clearTimeout(reloadT);reloadT=setTimeout(loadAll,400)};
