@@ -85,6 +85,12 @@ async function loadAll(){
   batches=hasV2?bt.data||[]:[];moves=hasV2&&!mv.error?mv.data||[]:[];
   suppliers={};if(hasV2&&!sp.error)(sp.data||[]).forEach(s=>suppliers[s.name]=s);
   lastCount=hasV2&&lc.data&&lc.data[0]?lc.data[0].at:null;
+  if(hasV2){/* поставщик кормов = бренд: Royal Canin → Royal Canin, Hill's → Hill's */
+    const fix={};Object.values(items).forEach(it=>{if(grpOf(it)!=='Корма')return;const b=foodBrand(it);if(b!=='Другое'&&it.supplier!==b)(fix[b]=fix[b]||[]).push(it.id)});
+    const need=["Royal Canin","Hill's"].filter(n=>!suppliers[n]&&(fix[n]||Object.values(items).some(it=>it.supplier===n)));
+    if(need.length)sb.from('suppliers').upsert(need.map(name=>({name})),{onConflict:'name',ignoreDuplicates:true}).then(({error})=>{if(!error)need.forEach(n=>suppliers[n]=suppliers[n]||{name:n,channel:'whatsapp',contact:'',lang:'he'})});
+    Object.entries(fix).forEach(([b,ids])=>sb.from('items').update({supplier:b}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])items[id].supplier=b})}));
+  }
   $('v2note').hidden=hasV2||!isAdmin;
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
   if(typeof calcListed==='function')calcListed();
