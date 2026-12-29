@@ -1,0 +1,293 @@
+
+  <!-- ===== ГЛАВНАЯ ===== -->
+  <style>
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .tile{border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:4px;text-align:start;align-items:flex-start;border:0;min-height:0;white-space:normal;font-weight:400;cursor:pointer}
+  .tile .k{font-size:14px;font-weight:600}
+  .tile .v{font-size:36px;font-weight:600;line-height:1.05}
+  .tile .s{font-size:13px;color:var(--soft)}
+  .t-warn{background:var(--warnbg)}.t-warn .k,.t-warn .v{color:var(--warn)}
+  .t-amber{background:var(--amberbg)}.t-amber .k,.t-amber .v{color:var(--amber)}
+  .t-acc{background:var(--tint)}.t-acc .k,.t-acc .v{color:var(--acc)}
+  .t-plain{background:#fff;border:1px solid var(--line)}.t-plain .k{color:var(--soft)}
+  .cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+  .cols>.card{flex:1 1 420px}
+  .lrow{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #f3f0f8}
+  .lrow:last-child{border-bottom:0}
+  .lrow .nm{flex:1;min-width:0}
+  .lrow .nm b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+  .lrow.clk{cursor:pointer}.lrow.clk:hover{background:#faf8ff}
+  .jic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700}
+  .hero{display:flex;align-items:center;gap:14px;background:var(--acc);color:#fff;border-radius:18px;padding:16px 18px;border:0;text-align:start;justify-content:flex-start;white-space:normal;min-height:0;font-weight:400}
+  .hero .ic{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.16);display:grid;place-items:center;flex:none}
+  @media(max-width:899px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{padding:14px}.tile .v{font-size:28px}.lrow{padding:12px 14px}}
+  @media(min-width:900px){.hero{display:none}}
+  </style>
+  <section data-view="home" hidden>
+    <div class="mhead"><div><div class="muted" id="hDate2"></div><h1 id="hello2"></h1></div><div class="ava" id="meAva2">·</div></div>
+    <div class="vhead hide-m"><div><h1 id="hello"></h1><p id="helloSub"></p></div></div>
+    <label class="search mob"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="mq" type="search" data-ip="Найти препарат" placeholder="Найти препарат" aria-label="Поиск" autocomplete="off"><button data-scan="out" class="s" data-ia="Сканировать штрихкод" aria-label="Сканировать штрихкод" style="padding:0 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button></label>
+    <button class="hero" data-go="intake"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b style="display:block;font-size:17px" data-i>Новая накладная</b><span style="font-size:14px;opacity:.85" data-i>Сфотографируйте — остальное сделаю я</span></span></button>
+    <div class="tiles">
+      <button class="tile t-warn" data-go="stock" data-low="1"><span class="k" data-i>Заканчивается</span><span class="v" id="tLow">—</span><span class="s" data-i>позиций ниже минимума</span></button>
+      <button class="tile t-amber" data-go="stock" data-exp="1"><span class="k" data-i>Истекает срок</span><span class="v" id="tExp">—</span><span class="s" data-i>партий в ближайшие 60 дней</span></button>
+      <button class="tile t-acc" data-go="order"><span class="k" data-i>Список к заказу</span><span class="v" id="tOrd">—</span><span class="s" id="tOrdS"></span></button>
+      <button class="tile t-plain" data-go="count"><span class="k" data-i>Инвентаризация</span><span class="v" id="tCnt">—</span><span class="s" id="tCntS"></span></button>
+    </div>
+    <div class="cols">
+      <div class="card"><div class="hd"><h2 data-i>Требует внимания</h2><button class="s" data-go="stock" data-i>Весь склад</button></div><div id="attn"></div></div>
+      <div class="card"><div class="hd"><h2 data-i>Журнал движений</h2><button class="s" data-go="journal" data-i>Весь журнал</button></div><div id="jrHome"></div></div>
+    </div>
+  </section>
+
+  <!-- ===== СКЛАД ===== -->
+  <style>
+  .ihead,.irow{display:grid;grid-template-columns:34px minmax(0,1fr) 170px 140px 236px;gap:12px;align-items:center;padding:10px 14px}
+  .ihead{font-size:13px;font-weight:600;color:var(--soft);background:var(--panel);border-bottom:1px solid var(--line)}
+  .irow{border-bottom:1px solid #f3f0f8}
+  .irow:last-child{border-bottom:0}
+  .irow:hover{background:#faf8ff}
+  .irow.low{box-shadow:inset 3px 0 var(--warn)}
+  html[dir=rtl] .irow.low{box-shadow:inset -3px 0 var(--warn)}
+  .irow .nm{cursor:pointer;background:none;border:0;padding:0;min-height:0;text-align:start;display:block;white-space:normal;font-weight:400;color:inherit}
+  .irow .nm b{font-weight:600;display:block}
+  .irow .qa{justify-self:end}
+  .grow-h{background:var(--tint);color:var(--acc);font-weight:700;padding:10px 14px;border-bottom:1px solid #d9ccfb}
+  .noadm .ck,.noadm .adm{display:none!important}
+  .noadm .ihead,.noadm .irow{grid-template-columns:minmax(0,1fr) 170px 140px 236px}
+  @media(max-width:899px){
+    .ihead{display:none}
+    .irow,.noadm .irow{grid-template-columns:minmax(0,1fr) auto;padding:12px 4px;gap:4px 10px}
+    .irow .ck,.irow .exp{display:none}
+    .irow .q{grid-column:1;grid-row:2;font-size:13px}
+    .irow .nm{grid-column:1;grid-row:1}
+    .irow .qa{grid-column:2;grid-row:1/3}
+    .irow .qa .u{display:none}
+    .stockcard{border:0;border-radius:0}
+  }
+  </style>
+  <section data-view="stock" hidden>
+    <div class="vhead"><div><h1 data-i>Склад</h1><p id="stockSub"></p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="xlsBtn" class="hide-m" data-i>Выгрузить в Excel</button><button class="p" data-go="intake"><span aria-hidden="true">+</span><span data-i class="hide-m">Новая накладная</span></button></div></div>
+    <div class="bar">
+      <label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" data-ip="Поиск на русском, иврите, английском или штрихкод" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label>
+      <select id="stockSort" aria-label="Сортировка">
+        <option value="name" data-i>По названию</option>
+        <option value="grp" data-i>По группам</option>
+        <option value="exp" data-i>По сроку годности</option>
+        <option value="old" data-i>Поставка: от старых</option>
+        <option value="new" data-i>Поставка: от новых</option>
+      </select>
+      <button id="undoBtn" disabled data-i>↶ Отменить</button>
+      <button id="delStock" class="danger adm" disabled data-i>Удалить выбранные</button>
+    </div>
+    <div class="pills" id="chips" role="group" aria-label="Группы"></div>
+    <div class="card stockcard" id="stockCard">
+      <div class="ihead"><span class="ck"><input type="checkbox" id="ckStock" aria-label="Выбрать все"></span><span data-i>Наименование</span><span data-i>Остаток</span><span data-i>Ближайший срок</span><span class="n" data-i>Быстро списать</span></div>
+      <div id="invBody"><div class="empty" data-i>Загрузка…</div></div>
+    </div>
+  </section>
+
+  <!-- ===== ПРИХОД ===== -->
+  <style>
+  .intake{padding:22px;border-radius:18px;background:var(--tint);border:1px solid var(--line)}
+  .drop{border:2px dashed #c4b5fd;background:#fff;border-radius:14px;padding:26px 18px;text-align:center}
+  .drop.on{border-color:var(--acc);background:#ede9fe}
+  .drop p{margin:6px 0 18px;color:var(--soft)}
+  .drop .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  label.btn{position:relative;overflow:hidden}
+  .drop input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+  #status{margin-top:16px;min-height:24px;color:var(--acc)}
+  #status.err{color:var(--warn)}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  .thumbs img{height:72px;border-radius:6px;border:1px solid var(--line2)}
+  .thumbs .fchip{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);font-size:14px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #review{padding:20px;border-radius:18px;background:var(--panel);border:2px solid var(--acc)}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0 16px}
+  .meta label{font-size:14px;color:var(--soft)}
+  table.rv{width:100%;border-collapse:collapse}
+  table.rv th{font-size:13px;color:var(--soft);font-weight:600;text-align:start;padding:6px 4px;border-bottom:1px solid var(--line2)}
+  table.rv td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.rv input,table.rv select{min-height:40px;padding:6px 8px}
+  table.rv select{min-width:150px}
+  .tot{font-weight:700;white-space:nowrap}
+  .w-name{min-width:200px}.w-num{width:84px}.w-unit{width:84px}
+  @media(max-width:760px){table.rv thead{display:none}table.rv tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line2)}table.rv td{border:0;padding:0;display:block}table.rv td::before{content:attr(data-l);display:block;font-size:12px;color:var(--soft)}table.rv td.wide{grid-column:1/-1}.w-name,.w-num,.w-unit{width:100%;min-width:0}}
+  .hist details{border-bottom:1px solid var(--line);padding:8px 0}
+  .hist summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .hist ul{margin:6px 0 4px;padding-inline-start:20px;color:var(--soft)}
+  </style>
+  <section data-view="intake" hidden>
+    <div class="vhead"><div><h1 data-i>Приход</h1><p data-i>Фото, PDF, Excel или CSV накладной — строки распознаются сами</p></div></div>
+    <div class="intake">
+      <div class="drop" id="drop">
+        <div style="font-size:22px;font-weight:600" data-i>Новое поступление</div>
+        <p data-i>Можно сразу несколько фото: листы одной накладной или несколько накладных.</p>
+        <div class="row">
+          <label class="btn p"><span data-i>Сфотографировать</span><input type="file" id="cam" accept="image/*,.heic,.heif" capture="environment"></label>
+          <label class="btn"><span data-i>Загрузить файлы</span><input type="file" id="file" accept="image/*,.heic,.heif,.pdf,.xlsx,.xls,.csv" multiple></label>
+          <button id="manualBtn" data-i>Добавить вручную</button>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="row" id="intakeActs" hidden style="margin-top:14px">
+          <button class="p" id="goInv" data-i>Распознать</button>
+          <button class="p" id="oneInv" data-i>Одна накладная</button>
+          <button id="manyInv" data-i>Разные накладные</button>
+          <button class="s" id="clearInv" data-i>Убрать файлы</button>
+        </div>
+        <div id="status" role="status"></div>
+      </div>
+    </div>
+    <div id="review" hidden>
+      <h2 style="font-size:24px;font-weight:600" data-i>Проверьте и подтвердите</h2>
+      <p class="muted" id="rvQueue"></p>
+      <div class="meta">
+        <label><span data-i>Поставщик</span><input id="rvSupplier" list="supList"></label>
+        <label><span data-i>№ накладной</span><input id="rvNumber"></label>
+        <label><span data-i>Дата поступления</span><input id="rvDate" type="date"></label>
+      </div>
+      <datalist id="supList"></datalist>
+      <div class="scroll">
+      <table class="rv" id="revTable">
+        <thead><tr><th data-i>Наименование</th><th data-i>Упаковок</th><th data-i>В упаковке</th><th data-i>Ед.</th><th data-i>Всего</th><th data-i>Закупка, ₪</th><th data-i>Серия</th><th data-i>Годен до</th><th data-i>Группа</th><th data-i>Куда добавить</th><th></th></tr></thead>
+        <tbody id="revBody"></tbody>
+      </table>
+      </div>
+      <div class="acts">
+        <button class="p" id="rvSave" data-i>Добавить в остатки</button>
+        <button id="rvAdd" data-i>+ Строка</button>
+        <button class="s" id="rvCancel" data-i>Отмена</button>
+      </div>
+      <p class="muted" data-i>«Куда добавить» — та же позиция, даже если в накладной она на другом языке. Другая дозировка или объём — это новая позиция.</p>
+    </div>
+    <div class="hist"><h2 style="margin-bottom:8px" data-i>История поступлений</h2><div id="hist"></div></div>
+  </section>
+
+  <!-- ===== МЕХИРОН ===== -->
+  <style>
+  table.tb{width:100%;border-collapse:collapse}
+  table.tb th{font-weight:600;color:var(--soft);text-align:start;font-size:13px;padding:10px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+  table.tb td{padding:10px 8px;border-bottom:1px solid #f3f0f8;vertical-align:middle}
+  .tb .ck{width:40px;text-align:center}
+  .grp td{background:var(--tint);color:var(--acc);font-weight:700;padding:0;border-bottom:1px solid #d9ccfb}
+  .sub td{background:#fff;font-weight:600;padding:0}
+  .grp .cnt,.sub .cnt{color:var(--soft);font-weight:400;margin-inline-start:8px}
+  button.grpbtn,button.subbtn{all:unset;cursor:pointer;display:flex;width:100%;align-items:center;gap:8px;box-sizing:border-box;font-weight:700;min-height:44px}
+  button.grpbtn{padding:10px 10px;color:var(--acc)}
+  button.subbtn{padding:8px 10px;padding-inline-start:28px;font-weight:600;color:var(--ink)}
+  button.astext{background:none;border:0;padding:0;min-height:0;color:inherit;font-weight:600;text-align:start;justify-content:flex-start;white-space:normal}
+  .tb input{min-height:40px;max-width:130px}
+  #sumTable th button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:32px}
+  #sumTable th[aria-sort] button{color:var(--acc)}
+  @media(max-width:700px){table.stack thead{display:none}table.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}table.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}table.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--soft);font-size:13px}table.stack td:empty{display:none}.grp td,.sub td{display:block!important;padding-inline-start:0!important}.grp td::before,.sub td::before{content:none!important}.tb input{max-width:none}}
+  </style>
+  <section data-view="price" hidden>
+    <div class="vhead"><div><h1 data-i>Мехирон</h1><p id="priceNote"></p></div></div>
+    <div class="bar">
+      <label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pq" type="search" data-ip="Поиск по названию" placeholder="Поиск по названию" aria-label="Поиск" autocomplete="off"></label>
+      <button class="s" id="priceFold" data-i>Свернуть все</button>
+      <button class="s" id="priceOpen" data-i>Развернуть все</button>
+      <button id="mergePrice" class="adm" disabled data-i>Объединить</button>
+      <button id="delPrice" class="danger adm" disabled data-i>Удалить выбранные</button>
+    </div>
+    <div class="card scroll">
+    <table class="tb stack" id="priceTable">
+      <thead><tr><th class="ck adm"><input type="checkbox" id="ckPrice" aria-label="Выбрать все"></th><th data-i>Наименование</th><th data-i>Название (English)</th><th class="n" data-i>Закупка, ₪</th><th class="n" data-i>Пациенту, ₪</th><th></th></tr></thead>
+      <tbody id="priceBody"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <!-- ===== ИНВЕНТАРИЗАЦИЯ ===== -->
+  <style>
+  .prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--acc);border-radius:4px}
+  .crow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;flex-wrap:wrap}
+  .crow.diff{background:var(--amberbg);border-color:#f6d9a8}
+  .crow.same{background:var(--panel)}
+  .crow .nm{flex:1 1 180px;min-width:0}
+  .crow input{width:76px;text-align:center;font-weight:700;font-size:18px;min-height:46px;padding:4px}
+  .crow.diff input{border:2px solid #e9a23b}
+  .crow .unit{min-height:46px;padding:0 10px}
+  .sticky{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}
+  @media(max-width:899px){.sticky{bottom:calc(76px + env(safe-area-inset-bottom))}}
+  </style>
+  <section data-view="count" hidden>
+    <div class="vhead"><div><h1 data-i>Инвентаризация</h1><p id="cSub"></p></div><button data-scan="count"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span data-i>Сканом</span></button></div>
+    <div class="pills" id="cChips" role="group" aria-label="Что пересчитываем"></div>
+    <div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><b id="cProg"></b><button class="s" id="cReset" data-i>Начать заново</button></div><div class="prog"><i id="cBar" style="width:0"></i></div></div>
+    <div id="cList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="sticky"><span class="muted" id="cSum" style="flex:1 1 200px"></span><button class="p" id="cSave" data-i>Сохранить пересчёт</button></div>
+  </section>
+
+  <!-- ===== К ЗАКАЗУ ===== -->
+  <style>
+  .ord{width:100%;border-collapse:collapse}
+  .ord th{font-size:13px;color:var(--soft);font-weight:600;text-align:start;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .ord td{padding:10px 12px;border-bottom:1px solid #f3f0f8;vertical-align:middle}
+  .ord tfoot td{border-bottom:0;background:var(--panel);font-weight:700}
+  .msg{white-space:pre-line;background:#dcf8c6;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.55;margin:0 18px 14px}
+  @media(max-width:700px){.ord thead{display:none}.ord tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 14px;border-bottom:1px solid var(--line)}.ord td{border:0;padding:0}.ord td.c-now{grid-column:1;font-size:13px;color:var(--soft)}.ord td.c-st{grid-column:2;grid-row:1/3}.ord td.c-pr{display:none}.ord td.c-sum{grid-column:1;font-size:13px}.ord tfoot tr{display:flex;justify-content:space-between}.ord td:last-child{grid-column:2;grid-row:3;text-align:end}.ord td.c-sum{grid-row:3}}
+  </style>
+  <section data-view="order" hidden>
+    <div class="vhead"><div><h1 data-i>Список к заказу</h1><p data-i>Собран сам из позиций ниже минимума · количество можно поправить</p></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" data-i>Язык сообщения</span><div class="seg" id="msgLang" style="min-width:180px"><button type="button" data-ml="he" style="font-family:Heebo,sans-serif">עברית</button><button type="button" data-ml="ru">Русский</button></div><span class="chip c-acc" style="font-size:16px;padding:6px 12px" id="ordTotal"></span></div></div>
+    <div id="orderBody" style="display:flex;flex-direction:column;gap:18px"></div>
+  </section>
+
+  <!-- ===== ЖУРНАЛ ===== -->
+  <section data-view="journal" hidden>
+    <div class="vhead"><div><h1 data-i>Журнал движений</h1><p data-i>Кто, что и когда менял на складе</p></div></div>
+    <div class="bar"><label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="jq" type="search" data-ip="Поиск по названию или сотруднику" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label></div>
+    <div class="pills" id="jChips" role="group" aria-label="Тип"></div>
+    <div class="card" id="jList"></div>
+    <button id="jMore" hidden data-i>Показать ещё</button>
+  </section>
+
+  <!-- ===== СВОДНАЯ ===== -->
+  <section data-view="sum" hidden>
+    <div class="vhead"><div><h1 data-i>Сводная таблица</h1></div></div>
+    <div class="bar">
+      <label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sq" type="search" data-ip="Поиск на иврите, английском или русском" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label>
+      <label class="chk"><input type="checkbox" id="byGroup" checked><span data-i>По группам</span></label>
+      <button id="delSum" class="danger adm" disabled data-i>Удалить выбранные</button>
+      <button id="fillBtn" data-i>Заполнить иврит, английский и группы</button>
+    </div>
+    <p class="muted" id="fillNote"></p>
+    <div class="card scroll">
+    <table class="tb stack" id="sumTable">
+      <thead><tr>
+        <th class="ck adm"><input type="checkbox" id="ckSum" aria-label="Выбрать все"></th>
+        <th data-s="he"><button><span data-i>Название (иврит)</span><span class="ar"></span></button></th>
+        <th data-s="en"><button><span data-i>Название (English)</span><span class="ar"></span></button></th>
+        <th data-s="grp"><button><span data-i>Группа</span><span class="ar"></span></button></th>
+        <th class="n" data-s="packs"><button><span data-i>Упаковок</span><span class="ar"></span></button></th>
+        <th class="n" data-s="qty"><button><span data-i>Штук / таблеток</span><span class="ar"></span></button></th>
+        <th></th>
+      </tr></thead>
+      <tbody id="sumBody"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <!-- ===== СОТРУДНИКИ ===== -->
+  <section data-view="team" hidden>
+    <div class="vhead"><div><h1 data-i>Сотрудники</h1><p data-i>Войти в склад могут только эти адреса. Новый сотрудник регистрируется на странице входа с той же почтой.</p></div></div>
+    <form class="bar" id="teamForm">
+      <input id="tEmail" class="grow" type="email" data-ip="почта сотрудника" placeholder="почта сотрудника" required>
+      <select id="tRole"><option value="staff" data-i>Сотрудник</option><option value="admin" data-i>Администратор</option></select>
+      <button class="p" data-i>Добавить</button>
+    </form>
+    <div id="teamMsg" class="muted" role="status"></div>
+    <p class="muted" data-i>Сотрудник: приход, списание, инвентаризация, заказы. Администратор: ещё удаление позиций, цены для пациента и доступы.</p>
+    <div class="card scroll"><table class="tb stack"><thead><tr><th data-i>Почта</th><th data-i>Роль</th><th data-i>Добавлен</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
+  </section>
+</main>
+
+<nav class="bnav" aria-label="Разделы">
+  <button data-go="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-i>Главная</span><i class="dot" id="dotHome" hidden></i></button>
+  <button data-go="stock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span data-i>Склад</span></button>
+  <button class="scanb" data-scan="out" data-ia="Сканировать" aria-label="Сканировать"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
+  <button data-go="price"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-i>Мехирон</span></button>
+  <button data-go="more" id="moreBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span data-i>Ещё</span><i class="dot" id="dotMore" hidden></i></button>
+</nav>
+</div>

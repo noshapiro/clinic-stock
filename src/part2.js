@@ -1,0 +1,286 @@
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="i18n-he.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const plusDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const fmtD=s=>{if(!s)return'';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?m[3]+'.'+m[2]+'.'+m[1]:s};
+const fmtDs=s=>{if(!s)return'';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?m[3]+'.'+m[2]:s};
+const num=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isFinite(x)?x:null};
+const r2=x=>Math.round(x*100)/100;
+const fmtN=x=>x==null?'':(Math.round(x*10)/10).toLocaleString(lang==='he'?'he-IL':'ru-RU');
+const fmtS=x=>'₪ '+Math.round(x).toLocaleString(lang==='he'?'he-IL':'ru-RU');
+const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
+const status=(m,err)=>{const s=$('status');s.textContent=m;s.className=err?'err':''};
+
+/* ================= ЯЗЫК ================= */
+const HE=window.I18N_HE||{};
+let lang='ru';try{lang=localStorage.getItem('lang')==='he'?'he':'ru'}catch(_){}
+const t=(s,v)=>{let r=(lang==='he'&&HE[s])||s;if(v)r=r.replace(/\{(\w+)\}/g,(_,k)=>v[k]??'');return r};
+const U_HE={'таб':'טב׳','таб.':'טב׳','капс':'כמ׳','капс.':'כמ׳','амп':'אמפ׳','амп.':'אמפ׳','мл':'מ״ל','г':'גר׳','шт':'יח׳','шт.':'יח׳','флак':'בקב׳','флак.':'בקב׳','фл.':'בקב׳','доз':'מנות','пипетка':'פיפטה','уп.':'אר׳','уп':'אר׳','кг':'ק״ג','л':'ל׳'};
+const uL=u=>{u=u||'шт';return lang==='he'?(U_HE[u]||U_HE[String(u).toLowerCase()]||u):u};
+const PK=()=>lang==='he'?'אר׳':'уп.';
+const GROUPS=['Корма','Таблетки и капсулы','Инъекции','Вакцины','Капли и жидкости','Мази и наружные','Расходные материалы','Прочее'];
+const gL=g=>t(GROUPS.includes(g)?g:'Прочее');
+const grpOpts=sel=>GROUPS.map(g=>`<option value="${esc(g)}"${g===(GROUPS.includes(sel)?sel:'Прочее')?' selected':''}>${esc(t(g))}</option>`).join('');
+const REASONS=['На приёме','Просрочка','Брак','Другое'];
+const isHe=s=>/[\u0590-\u05FF]/.test(s||'');
+const heOf=it=>it.name_he||(isHe(it.name)?it.name:'');
+const enOf=it=>it.name_en||(!isHe(it.name)&&/[a-z]/i.test(it.name||'')?it.name:'');
+const nm=it=>lang==='he'?(heOf(it)||it.name):it.name;
+const alt=it=>{const a=lang==='he'?(enOf(it)||(it.name!==nm(it)?it.name:'')):(heOf(it)||enOf(it));return a&&a!==nm(it)?a:''};
+function applyStatic(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';
+  document.querySelectorAll('[data-i]').forEach(el=>{if(el.dataset.ru==null)el.dataset.ru=el.textContent.trim();el.textContent=t(el.dataset.ru)});
+  document.querySelectorAll('[data-ip]').forEach(el=>{el.placeholder=t(el.dataset.ip)});
+  document.querySelectorAll('[data-ia]').forEach(el=>{el.setAttribute('aria-label',t(el.dataset.ia))});
+  document.querySelectorAll('.langseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
+  document.title=t('Склад клиники');
+}
+function setLang(l){lang=l==='he'?'he':'ru';try{localStorage.setItem('lang',lang)}catch(_){}applyStatic();buildNav();if(!$('app').hidden)renderView()}
+document.addEventListener('click',e=>{const b=e.target.closest('.langseg [data-lang]');if(b)setLang(b.dataset.lang)});
+
+/* ================= TOAST ================= */
+let toastT=null;
+function toast(msg,o={}){
+  const el=$('toast');el.hidden=false;el.className=o.err?'err':'';
+  el.innerHTML='';const s=document.createElement('span');s.textContent=msg;el.appendChild(s);
+  (o.acts||[]).forEach(a=>{const b=document.createElement('button');b.textContent=a.label;if(a.box)b.className='box';b.onclick=()=>{hideToast();a.fn()};el.appendChild(b)});
+  clearTimeout(toastT);toastT=setTimeout(hideToast,o.ms||(o.acts&&o.acts.length?7000:3500));
+}
+function hideToast(){$('toast').hidden=true}
+const fail=(m,e)=>toast(t(m)+': '+(e&&e.message||e),{err:true,ms:7000});
+
+/* ================= DATA ================= */
+const cfg=window.APP_CONFIG||{};
+const sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+let items={},receipts=[],batches=[],moves=[],suppliers={},lastCount=null,undo=[],me=null,isAdmin=false,channel=null,hasV2=false,view='home';
+const picked=new Set();
+let stockIds=[],sumIds=[],priceIds=[];
+const money=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return v==null||String(v).trim()===''||!isFinite(x)?null:x};
+const fmtM=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})};
+const fmtP=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
+const fix=it=>({...it,qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
+async function loadAll(){
+  const [a,b]=await Promise.all([sb.from('items').select('*'),sb.from('receipts').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(300)]);
+  if(a.error){$('invBody').innerHTML=`<div class="empty err">${esc(t('Ошибка загрузки'))}: ${esc(a.error.message)}</div>`;return}
+  items={};for(const it of a.data)items[it.id]=fix(it);
+  receipts=b.data||[];
+  const [bt,mv,sp,lc]=await Promise.all([
+    sb.from('batches').select('*').gt('qty',0),
+    sb.from('movements').select('*').order('id',{ascending:false}).limit(300),
+    sb.from('suppliers').select('*'),
+    sb.from('movements').select('at').eq('kind','count').order('id',{ascending:false}).limit(1)
+  ]);
+  hasV2=!bt.error;
+  batches=hasV2?bt.data||[]:[];moves=hasV2&&!mv.error?mv.data||[]:[];
+  suppliers={};if(hasV2&&!sp.error)(sp.data||[]).forEach(s=>suppliers[s.name]=s);
+  lastCount=hasV2&&lc.data&&lc.data[0]?lc.data[0].at:null;
+  $('v2note').hidden=hasV2||!isAdmin;
+  $('supList').innerHTML=[...new Set([...Object.keys(suppliers),...receipts.map(r=>r.supplier).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('');
+  renderView();
+  if(drawerId&&!$('drawerWrap').hidden)renderDrawer();
+}
+let reloadT=null;
+const reload=()=>{clearTimeout(reloadT);reloadT=setTimeout(loadAll,400)};
+function subscribe(){
+  if(channel)return;
+  channel=sb.channel('stock');
+  ['items','receipts','movements','batches','suppliers'].forEach(tb=>channel.on('postgres_changes',{event:'*',schema:'public',table:tb},reload));
+  channel.subscribe();
+}
+const BASE_FIELDS=['name','name_he','name_en','grp','unit','per_pack','qty','min_packs','expiry','last_in','buy_price','sell_price'];
+const V2_FIELDS=['barcode','supplier','order_qty'];
+function snapshot(it){
+  const row={id:it.id};
+  [...BASE_FIELDS,...(hasV2?V2_FIELDS:[])].forEach(k=>{
+    let v=it[k];
+    if((k==='expiry'||k==='last_in')&&(v===''||v==null))v=null;
+    if(k==='buy_price'||k==='sell_price')v=money(v);
+    if(k==='barcode'||k==='supplier')v=v||'';
+    row[k]=v;
+  });
+  return row;
+}
+async function saveItem(it){
+  const row=snapshot(it);delete row.id;
+  if(!isAdmin)delete row.sell_price;
+  row.updated_at=new Date().toISOString();row.updated_by=me;
+  const {error}=await sb.from('items').update(row).eq('id',it.id);if(error)throw error;
+  items[it.id]={...items[it.id],...row,id:it.id};renderView();
+}
+async function setField(id,patch){
+  const {error}=await sb.from('items').update({...patch,updated_at:new Date().toISOString(),updated_by:me}).eq('id',id);
+  if(error)throw error;Object.assign(items[id],patch);
+}
+async function move(id,delta,kind,reason,note){
+  if(!hasV2){const {error}=await sb.rpc('adjust_qty',{item:id,delta});if(error)throw error;return}
+  const {data,error}=await sb.rpc('move_qty',{item:id,delta,kind,reason:reason||'',note:note||''});
+  if(error)throw error;
+  if(items[id]&&data!=null)items[id].qty=+data;
+}
+function pushUndo(label,op){const u={label,op};undo.push(u);if(undo.length>20)undo.shift();$('undoBtn').disabled=false;$('undoBtn').title=t('Отменить')+': '+label;return u}
+async function doUndo(u){
+  if(!u)u=undo.pop();else{const i=undo.indexOf(u);if(i>=0)undo.splice(i,1)}
+  if(!u)return;
+  try{
+    if(u.op.receipt){const {error}=await sb.rpc('revert_receipt',{rid:u.op.receipt});if(error)throw error}
+    else if(u.op.move){await move(u.op.move.id,-u.op.move.delta,'undo',t('Отмена'),'')}
+    else if(u.op.deleted){const rows=Array.isArray(u.op.deleted)?u.op.deleted:[u.op.deleted];const {error}=await sb.from('items').insert(rows);if(error)throw error}
+    else if(u.op.merge){
+      const m=u.op.merge;
+      const {error:ins}=await sb.from('items').insert(m.drop);if(ins)throw ins;
+      await saveItem(m.keep);
+      for(const r of m.receipts){const {error}=await sb.from('receipts').update({lines:r.lines}).eq('id',r.id);if(error)throw error}
+    }
+    else if(u.op.prev){await saveItem(u.op.prev)}
+    else if(u.op.many){for(const x of u.op.many.reverse())await move(x.id,-x.delta,'undo',t('Отмена'),'')}
+    toast(t('Отменено')+': '+u.label);await loadAll();
+  }catch(e){fail('Не удалось отменить',e)}
+  $('undoBtn').disabled=!undo.length;
+}
+$('undoBtn').onclick=()=>doUndo();
+
+/* ================= ПОМОЩНИКИ ================= */
+const packsOf=it=>it.per_pack>0?it.qty/it.per_pack:it.qty;
+const isLow=it=>it.min_packs>0&&packsOf(it)<it.min_packs;
+const inStock=it=>it.qty>0||!!it.last_in||it.min_packs>0;
+const bOf=id=>batches.filter(b=>b.item_id===id&&+b.qty>0).sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||String(a.created_at).localeCompare(String(b.created_at)));
+function nearExp(it){const bs=bOf(it.id).filter(b=>b.expiry);return bs.length?bs[0].expiry:(it.qty>0?it.expiry:null)||null}
+const soonD=()=>plusDays(60);
+function qtyTxt(it,html=true){
+  const u=uL(it.unit);
+  if(it.per_pack>1)return (html?`<b>${fmtN(packsOf(it))} ${PK()}</b>`:`${fmtN(packsOf(it))} ${PK()}`)+` · ${fmtN(it.qty)} ${esc(u)}`;
+  return html?`<b>${fmtN(it.qty)} ${esc(u)}</b>`:`${fmtN(it.qty)} ${u}`;
+}
+const inOrder=it=>it.order_qty>0||(it.order_qty!==0&&inStock(it)&&isLow(it));
+const suggest=it=>it.order_qty>0?it.order_qty:Math.max(1,Math.ceil(it.min_packs*2-packsOf(it)));
+function orderList(){return Object.values(items).filter(inOrder)}
+function expiringBatches(){
+  const s=soonD(),out=[];
+  Object.values(items).forEach(it=>{
+    const bs=bOf(it.id);
+    if(bs.length)bs.forEach(b=>{if(b.expiry&&b.expiry<=s)out.push({it,b})});
+    else if(it.qty>0&&it.expiry&&it.expiry<=s)out.push({it,b:{batch:'',expiry:it.expiry,qty:it.qty}});
+  });
+  return out.sort((a,b)=>a.b.expiry.localeCompare(b.b.expiry));
+}
+const who=e=>{if(!e)return'';const n=String(e).split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)};
+function timeTxt(ts){
+  const d=new Date(ts),now=new Date(),y=new Date();y.setDate(now.getDate()-1);
+  const hm=d.toLocaleTimeString(lang==='he'?'he-IL':'ru-RU',{hour:'2-digit',minute:'2-digit'});
+  if(ymd(d)===ymd(now))return t('сегодня')+', '+hm;
+  if(ymd(d)===ymd(y))return t('вчера')+', '+hm;
+  return fmtDs(ymd(d))+', '+hm;
+}
+const KIND={in:['Приход','c-ok','+'],out:['Списано','c-warn','−'],adjust:['Изменение','c-acc','±'],count:['Инвентаризация','c-acc','='],undo:['Отмена','c-acc','↶'],delete:['Удалено','c-warn','✕'],price:['Цена','c-acc','₪']};
+function jRow(m){
+  const k=KIND[m.kind]||KIND.adjust,it=items[m.item_id];
+  const name=it?nm(it):m.item_name;const u=uL(it?it.unit:m.unit);
+  let main;
+  if(m.kind==='count'&&!m.item_id)main=`<b>${esc(t('Инвентаризация'))}</b> · ${esc(m.note)}`;
+  else if(m.kind==='price')main=`<b>${esc(t('Цена'))}</b> ${esc(name)}: ₪ ${esc(m.note)}`;
+  else if(m.kind==='delete')main=`<b>${esc(t('Удалено'))}</b> ${esc(name)}`;
+  else main=`<b>${esc(t(k[0]))}</b> ${esc(name)} — <span class="ltr">${+m.delta>0?'+':''}${fmtN(+m.delta)}</span> ${esc(u)}`;
+  const sub=[m.reason?t(m.reason):'',m.kind!=='count'||m.item_id?m.note:'',who(m.by_email),timeTxt(m.at)].filter(Boolean).map(esc).join(' · ');
+  return `<div class="lrow${it?' clk':''}"${it?` data-open="${esc(it.id)}"`:''}><span class="jic ${k[1]}">${k[2]}</span><div class="nm" style="font-size:15px;line-height:1.4">${main}<div class="muted small">${sub}</div></div></div>`;
+}
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o&&!e.target.closest('input,select')){openItem(o.dataset.open);return}
+  const g=e.target.closest('[data-go]');if(g){if(g.dataset.low){stockFilter='low'}if(g.dataset.exp){stockFilter='exp'}go(g.dataset.go);return}
+  const s=e.target.closest('[data-scan]');if(s){openScan(s.dataset.scan);return}
+});
+
+/* ================= НАВИГАЦИЯ ================= */
+const IC={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ stock:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',
+ intake:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>',
+ price:'<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+ count:'<path d="M9 4h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="M9 13l2 2 4-4"/>',
+ order:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6.5"/>',
+ journal:'<path d="M4 5h16M4 12h16M4 19h10"/>',
+ sum:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+ team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>'
+};
+const VIEWS=[['home','Главная'],['stock','Склад'],['intake','Приход'],['price','Мехирон'],['count','Инвентаризация'],['order','К заказу'],['journal','Журнал'],['sum','Сводная таблица'],['team','Сотрудники']];
+const HASH={home:'',stock:'#stock',intake:'#intake',price:'#mekhiron',count:'#count',order:'#order',journal:'#journal',sum:'#summary',team:'#team'};
+const ico=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${IC[k]}</svg>`;
+function buildNav(){
+  const oc=orderList().length;
+  $('sideNav').innerHTML=VIEWS.filter(v=>v[0]!=='team'||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}</button>`).join('');
+  $('moreList').innerHTML=VIEWS.filter(v=>!['home','stock','price'].includes(v[0])&&(v[0]!=='team'||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}</button>`).join('');
+  document.querySelectorAll('.bnav [data-go]').forEach(b=>{const k=b.dataset.go;const cur=k===view||(k==='more'&&!['home','stock','price'].includes(view));cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  $('dotMore').hidden=!oc;
+}
+function go(v){
+  if(v==='more'){$('moreMe').textContent=me||'';$('moreW').hidden=false;return}
+  if(v==='team'&&!isAdmin)v='home';
+  $('moreW').hidden=true;
+  view=v;
+  document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);
+  try{history.replaceState(null,'',HASH[v]||location.pathname)}catch(_){}
+  buildNav();renderView();window.scrollTo(0,0);
+}
+$('moreW').onclick=e=>{if(e.target.id==='moreW')$('moreW').hidden=true};
+function renderView(){
+  buildNav();
+  ({home:renderHome,stock:renderStock,intake:renderHist,price:renderPrice,count:renderCount,order:renderOrder,journal:renderJournal,sum:renderSum,team:loadTeam}[view]||renderHome)();
+}
+function viewFromHash(){const h=location.hash;const f=Object.entries(HASH).find(([k,v])=>v&&v===h);return h==='#summary'?'sum':f?f[0]:'home'}
+
+/* ================= ВХОД ================= */
+let mode='in';
+function showOnly(id){['auth','newpass','pending','app'].forEach(x=>$(x).hidden=x!==id)}
+$('authSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;
+  $('authSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('aSubmit').textContent=t(mode==='in'?'Войти':'Зарегистрироваться');
+  $('aPass').autocomplete=mode==='in'?'current-password':'new-password';$('authMsg').textContent=''};
+$('authForm').onsubmit=async e=>{
+  e.preventDefault();const email=$('aEmail').value.trim(),password=$('aPass').value;
+  $('aSubmit').disabled=true;$('authMsg').className='';$('authMsg').textContent='…';
+  const res=mode==='in'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});
+  $('aSubmit').disabled=false;
+  if(res.error){$('authMsg').className='err';$('authMsg').textContent=authErr(res.error.message);return}
+  if(mode==='up'&&!res.data.session){$('authMsg').textContent=t('Готово. Мы отправили письмо для подтверждения почты — откройте ссылку из него, затем войдите.');return}
+  $('authMsg').textContent='';
+};
+function authErr(m){if(/Invalid login/i.test(m))return t('Неверная почта или пароль');if(/not confirmed/i.test(m))return t('Почта не подтверждена — откройте письмо со ссылкой');if(/already registered/i.test(m))return t('Эта почта уже зарегистрирована — войдите');if(/at least/i.test(m))return t('Пароль слишком короткий (минимум 6 символов)');return m}
+$('aForgot').onclick=async()=>{const email=$('aEmail').value.trim();if(!email){$('authMsg').textContent=t('Введите почту, затем нажмите «Забыли пароль?»');$('aEmail').focus();return}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+  $('authMsg').className=error?'err':'';$('authMsg').textContent=error?error.message:t('Ссылка для смены пароля отправлена на почту')};
+let recovering=false;
+$('npForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:$('npPass').value});
+  if(error){$('npMsg').textContent=error.message;return}$('npMsg').textContent=t('Пароль изменён');recovering=false;try{history.replaceState(null,'',location.pathname)}catch(_){}setTimeout(()=>start(),600)};
+$('logout').onclick=$('logout2').onclick=$('pendOut').onclick=async()=>{await sb.auth.signOut();location.hash='';$('moreW').hidden=true;showOnly('auth')};
+$('pendRetry').onclick=()=>start();
+sb.auth.onAuthStateChange((ev)=>{
+  if(ev==='PASSWORD_RECOVERY'){recovering=true;showOnly('newpass');return}
+  if(ev==='SIGNED_IN'&&!recovering&&$('app').hidden)start();
+  if(ev==='SIGNED_OUT')showOnly('auth');
+});
+let starting=false;
+async function start(){
+  if(starting)return;starting=true;
+  try{
+    if(/type=recovery/.test(location.hash)||recovering){showOnly('newpass');return}
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session){showOnly('auth');return}
+    me=session.user.email;
+    const {data:ok}=await sb.rpc('is_member');
+    if(!ok){$('pendEmail').textContent=me;showOnly('pending');return}
+    const {data:adm}=await sb.rpc('is_admin');isAdmin=!!adm;
+    $('app').classList.toggle('noadm',!isAdmin);
+    $('meName').textContent=who(me);$('meRole').textContent=t(isAdmin?'Администратор':'Сотрудник');
+    $('meAva').textContent=$('meAva2').textContent=(who(me)[0]||'·').toUpperCase();
+    view=viewFromHash();
+    showOnly('app');
+    document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==view);
+    await loadAll();subscribe();
+  }finally{starting=false}
+}

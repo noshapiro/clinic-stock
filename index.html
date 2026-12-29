@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Склад клиники</title>
+<meta name="theme-color" content="#6d28d9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=2">
+</head>
+<body>
+<!-- ================= ВХОД ================= -->
+<section id="auth" class="authwrap" hidden>
+<div class="authcard">
+<h1 data-i>Склад клиники</h1>
+<div class="muted" data-i>Учёт медикаментов и расходников</div>
+<div class="seg" id="authSeg" style="margin-top:18px">
+<button type="button" data-m="in" aria-pressed="true" data-i>Вход</button>
+<button type="button" data-m="up" aria-pressed="false" data-i>Регистрация</button>
+</div>
+<form id="authForm">
+<label><span data-i>Эл. почта</span><input id="aEmail" type="email" autocomplete="email" required></label>
+<label><span data-i>Пароль</span><input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
+<button class="p" id="aSubmit" data-i>Войти</button>
+<button type="button" class="s" id="aForgot" data-i>Забыли пароль?</button>
+<div id="authMsg" role="status"></div>
+</form>
+<div class="seg langseg" style="margin-top:14px" role="group" aria-label="Язык / שפה"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="he" style="font-family:Heebo,sans-serif">עברית</button></div>
+</div>
+</section>
+<section id="newpass" class="authwrap" hidden>
+<form class="authcard" id="npForm">
+<h1 style="font-size:30px" data-i>Новый пароль</h1>
+<label class="muted"><span data-i>Пароль (минимум 6 символов)</span><input id="npPass" type="password" autocomplete="new-password" minlength="6" required></label>
+<p></p><button class="p" data-i>Сохранить пароль</button>
+<div id="npMsg" class="muted" role="status"></div>
+</form>
+</section>
+<section id="pending" class="authwrap" hidden>
+<div class="authcard">
+<h1 style="font-size:30px" data-i>Ожидает доступа</h1>
+<p><span data-i>Аккаунт создан, но ещё не добавлен в список сотрудников клиники:</span> <b id="pendEmail"></b></p>
+<p class="muted" data-i>Попросите администратора добавить эту почту во вкладке «Сотрудники», затем нажмите «Проверить снова».</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="p" id="pendRetry" data-i>Проверить снова</button><button id="pendOut" data-i>Выйти</button></div>
+</div>
+</section>
+<!-- ================= ПРИЛОЖЕНИЕ ================= -->
+<div id="app" class="shell" hidden>
+<aside class="side" aria-label="Меню">
+<div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></div><div><b data-i>Склад клиники</b><span class="muted small" data-i>Ветклиника</span></div></div>
+<nav class="nav" id="sideNav"></nav>
+<div class="foot">
+<div class="seg langseg" role="group" aria-label="Язык / שפה"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="he" style="font-family:Heebo,sans-serif">עברית</button></div>
+<div class="me"><div class="ava" id="meAva">·</div><div style="line-height:1.3;flex:1;min-width:0"><div id="meName" style="font-weight:600;overflow:hidden;text-overflow:ellipsis"></div><div class="muted small" id="meRole"></div></div><button class="s" id="logout" data-i data-ia="Выйти" style="padding:0 6px">Выйти</button></div>
+</div>
+</aside>
+<main id="main">
+<div class="top">
+<label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="gq" type="search" data-ip="Найти препарат, расходник или штрихкод" placeholder="Найти препарат, расходник или штрихкод" aria-label="Поиск" autocomplete="off"></label>
+<button data-scan="out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span data-i>Сканировать</span></button>
+<button class="p" data-go="intake"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i>Новая накладная</span></button>
+</div>
+<div id="v2note" class="card" hidden style="padding:14px 18px;background:var(--amberbg);border-color:#f6d9a8"><b data-i>Нужно обновить базу.</b> <span data-i>Партии, журнал, поставщики и штрихкоды заработают после запуска файла update-v2.sql в Supabase → SQL Editor.</span></div>
+<!-- ===== ГЛАВНАЯ ===== -->
+<section data-view="home" hidden>
+<div class="mhead"><div><div class="muted" id="hDate2"></div><h1 id="hello2"></h1></div><div class="ava" id="meAva2">·</div></div>
+<div class="vhead hide-m"><div><h1 id="hello"></h1><p id="helloSub"></p></div></div>
+<label class="search mob"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="mq" type="search" data-ip="Найти препарат" placeholder="Найти препарат" aria-label="Поиск" autocomplete="off"><button data-scan="out" class="s" data-ia="Сканировать штрихкод" aria-label="Сканировать штрихкод" style="padding:0 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button></label>
+<button class="hero" data-go="intake"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b style="display:block;font-size:17px" data-i>Новая накладная</b><span style="font-size:14px;opacity:.85" data-i>Сфотографируйте — остальное сделаю я</span></span></button>
+<div class="tiles">
+<button class="tile t-warn" data-go="stock" data-low="1"><span class="k" data-i>Заканчивается</span><span class="v" id="tLow">—</span><span class="s" data-i>позиций ниже минимума</span></button>
+<button class="tile t-amber" data-go="stock" data-exp="1"><span class="k" data-i>Истекает срок</span><span class="v" id="tExp">—</span><span class="s" data-i>партий в ближайшие 60 дней</span></button>
+<button class="tile t-acc" data-go="order"><span class="k" data-i>Список к заказу</span><span class="v" id="tOrd">—</span><span class="s" id="tOrdS"></span></button>
+<button class="tile t-plain" data-go="count"><span class="k" data-i>Инвентаризация</span><span class="v" id="tCnt">—</span><span class="s" id="tCntS"></span></button>
+</div>
+<div class="cols">
+<div class="card"><div class="hd"><h2 data-i>Требует внимания</h2><button class="s" data-go="stock" data-i>Весь склад</button></div><div id="attn"></div></div>
+<div class="card"><div class="hd"><h2 data-i>Журнал движений</h2><button class="s" data-go="journal" data-i>Весь журнал</button></div><div id="jrHome"></div></div>
+</div>
+</section>
+<!-- ===== СКЛАД ===== -->
+<section data-view="stock" hidden>
+<div class="vhead"><div><h1 data-i>Склад</h1><p id="stockSub"></p></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button id="xlsBtn" class="hide-m" data-i>Выгрузить в Excel</button><button class="p" data-go="intake"><span aria-hidden="true">+</span><span data-i class="hide-m">Новая накладная</span></button></div></div>
+<div class="bar">
+<label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" data-ip="Поиск на русском, иврите, английском или штрихкод" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label>
+<select id="stockSort" aria-label="Сортировка">
+<option value="name" data-i>По названию</option>
+<option value="grp" data-i>По группам</option>
+<option value="exp" data-i>По сроку годности</option>
+<option value="old" data-i>Поставка: от старых</option>
+<option value="new" data-i>Поставка: от новых</option>
+</select>
+<button id="undoBtn" disabled data-i>↶ Отменить</button>
+<button id="delStock" class="danger adm" disabled data-i>Удалить выбранные</button>
+</div>
+<div class="pills" id="chips" role="group" aria-label="Группы"></div>
+<div class="card stockcard" id="stockCard">
+<div class="ihead"><span class="ck"><input type="checkbox" id="ckStock" aria-label="Выбрать все"></span><span data-i>Наименование</span><span data-i>Остаток</span><span data-i>Ближайший срок</span><span class="n" data-i>Быстро списать</span></div>
+<div id="invBody"><div class="empty" data-i>Загрузка…</div></div>
+</div>
+</section>
+<!-- ===== ПРИХОД ===== -->
+<section data-view="intake" hidden>
+<div class="vhead"><div><h1 data-i>Приход</h1><p data-i>Фото, PDF, Excel или CSV накладной — строки распознаются сами</p></div></div>
+<div class="intake">
+<div class="drop" id="drop">
+<div style="font-size:22px;font-weight:600" data-i>Новое поступление</div>
+<p data-i>Можно сразу несколько фото: листы одной накладной или несколько накладных.</p>
+<div class="row">
+<label class="btn p"><span data-i>Сфотографировать</span><input type="file" id="cam" accept="image/*,.heic,.heif" capture="environment"></label>
+<label class="btn"><span data-i>Загрузить файлы</span><input type="file" id="file" accept="image/*,.heic,.heif,.pdf,.xlsx,.xls,.csv" multiple></label>
+<button id="manualBtn" data-i>Добавить вручную</button>
+</div>
+<div class="thumbs" id="thumbs"></div>
+<div class="row" id="intakeActs" hidden style="margin-top:14px">
+<button class="p" id="goInv" data-i>Распознать</button>
+<button class="p" id="oneInv" data-i>Одна накладная</button>
+<button id="manyInv" data-i>Разные накладные</button>
+<button class="s" id="clearInv" data-i>Убрать файлы</button>
+</div>
+<div id="status" role="status"></div>
+</div>
+</div>
+<div id="review" hidden>
+<h2 style="font-size:24px;font-weight:600" data-i>Проверьте и подтвердите</h2>
+<p class="muted" id="rvQueue"></p>
+<div class="meta">
+<label><span data-i>Поставщик</span><input id="rvSupplier" list="supList"></label>
+<label><span data-i>№ накладной</span><input id="rvNumber"></label>
+<label><span data-i>Дата поступления</span><input id="rvDate" type="date"></label>
+</div>
+<datalist id="supList"></datalist>
+<div class="scroll">
+<table class="rv" id="revTable">
+<thead><tr><th data-i>Наименование</th><th data-i>Упаковок</th><th data-i>В упаковке</th><th data-i>Ед.</th><th data-i>Всего</th><th data-i>Закупка, ₪</th><th data-i>Серия</th><th data-i>Годен до</th><th data-i>Группа</th><th data-i>Куда добавить</th><th></th></tr></thead>
+<tbody id="revBody"></tbody>
+</table>
+</div>
+<div class="acts">
+<button class="p" id="rvSave" data-i>Добавить в остатки</button>
+<button id="rvAdd" data-i>+ Строка</button>
+<button class="s" id="rvCancel" data-i>Отмена</button>
+</div>
+<p class="muted" data-i>«Куда добавить» — та же позиция, даже если в накладной она на другом языке. Другая дозировка или объём — это новая позиция.</p>
+</div>
+<div class="hist"><h2 style="margin-bottom:8px" data-i>История поступлений</h2><div id="hist"></div></div>
+</section>
+<!-- ===== МЕХИРОН ===== -->
+<section data-view="price" hidden>
+<div class="vhead"><div><h1 data-i>Мехирон</h1><p id="priceNote"></p></div></div>
+<div class="bar">
+<label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pq" type="search" data-ip="Поиск по названию" placeholder="Поиск по названию" aria-label="Поиск" autocomplete="off"></label>
+<button class="s" id="priceFold" data-i>Свернуть все</button>
+<button class="s" id="priceOpen" data-i>Развернуть все</button>
+<button id="mergePrice" class="adm" disabled data-i>Объединить</button>
+<button id="delPrice" class="danger adm" disabled data-i>Удалить выбранные</button>
+</div>
+<div class="card scroll">
+<table class="tb stack" id="priceTable">
+<thead><tr><th class="ck adm"><input type="checkbox" id="ckPrice" aria-label="Выбрать все"></th><th data-i>Наименование</th><th data-i>Название (English)</th><th class="n" data-i>Закупка, ₪</th><th class="n" data-i>Пациенту, ₪</th><th></th></tr></thead>
+<tbody id="priceBody"></tbody>
+</table>
+</div>
+</section>
+<!-- ===== ИНВЕНТАРИЗАЦИЯ ===== -->
+<section data-view="count" hidden>
+<div class="vhead"><div><h1 data-i>Инвентаризация</h1><p id="cSub"></p></div><button data-scan="count"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span data-i>Сканом</span></button></div>
+<div class="pills" id="cChips" role="group" aria-label="Что пересчитываем"></div>
+<div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><b id="cProg"></b><button class="s" id="cReset" data-i>Начать заново</button></div><div class="prog"><i id="cBar" style="width:0"></i></div></div>
+<div id="cList" style="display:flex;flex-direction:column;gap:8px"></div>
+<div class="sticky"><span class="muted" id="cSum" style="flex:1 1 200px"></span><button class="p" id="cSave" data-i>Сохранить пересчёт</button></div>
+</section>
+<!-- ===== К ЗАКАЗУ ===== -->
+<section data-view="order" hidden>
+<div class="vhead"><div><h1 data-i>Список к заказу</h1><p data-i>Собран сам из позиций ниже минимума · количество можно поправить</p></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" data-i>Язык сообщения</span><div class="seg" id="msgLang" style="min-width:180px"><button type="button" data-ml="he" style="font-family:Heebo,sans-serif">עברית</button><button type="button" data-ml="ru">Русский</button></div><span class="chip c-acc" style="font-size:16px;padding:6px 12px" id="ordTotal"></span></div></div>
+<div id="orderBody" style="display:flex;flex-direction:column;gap:18px"></div>
+</section>
+<!-- ===== ЖУРНАЛ ===== -->
+<section data-view="journal" hidden>
+<div class="vhead"><div><h1 data-i>Журнал движений</h1><p data-i>Кто, что и когда менял на складе</p></div></div>
+<div class="bar"><label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="jq" type="search" data-ip="Поиск по названию или сотруднику" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label></div>
+<div class="pills" id="jChips" role="group" aria-label="Тип"></div>
+<div class="card" id="jList"></div>
+<button id="jMore" hidden data-i>Показать ещё</button>
+</section>
+<!-- ===== СВОДНАЯ ===== -->
+<section data-view="sum" hidden>
+<div class="vhead"><div><h1 data-i>Сводная таблица</h1></div></div>
+<div class="bar">
+<label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sq" type="search" data-ip="Поиск на иврите, английском или русском" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label>
+<label class="chk"><input type="checkbox" id="byGroup" checked><span data-i>По группам</span></label>
+<button id="delSum" class="danger adm" disabled data-i>Удалить выбранные</button>
+<button id="fillBtn" data-i>Заполнить иврит, английский и группы</button>
+</div>
+<p class="muted" id="fillNote"></p>
+<div class="card scroll">
+<table class="tb stack" id="sumTable">
+<thead><tr>
+<th class="ck adm"><input type="checkbox" id="ckSum" aria-label="Выбрать все"></th>
+<th data-s="he"><button><span data-i>Название (иврит)</span><span class="ar"></span></button></th>
+<th data-s="en"><button><span data-i>Название (English)</span><span class="ar"></span></button></th>
+<th data-s="grp"><button><span data-i>Группа</span><span class="ar"></span></button></th>
+<th class="n" data-s="packs"><button><span data-i>Упаковок</span><span class="ar"></span></button></th>
+<th class="n" data-s="qty"><button><span data-i>Штук / таблеток</span><span class="ar"></span></button></th>
+<th></th>
+</tr></thead>
+<tbody id="sumBody"></tbody>
+</table>
+</div>
+</section>
+<!-- ===== СОТРУДНИКИ ===== -->
+<section data-view="team" hidden>
+<div class="vhead"><div><h1 data-i>Сотрудники</h1><p data-i>Войти в склад могут только эти адреса. Новый сотрудник регистрируется на странице входа с той же почтой.</p></div></div>
+<form class="bar" id="teamForm">
+<input id="tEmail" class="grow" type="email" data-ip="почта сотрудника" placeholder="почта сотрудника" required>
+<select id="tRole"><option value="staff" data-i>Сотрудник</option><option value="admin" data-i>Администратор</option></select>
+<button class="p" data-i>Добавить</button>
+</form>
+<div id="teamMsg" class="muted" role="status"></div>
+<p class="muted" data-i>Сотрудник: приход, списание, инвентаризация, заказы. Администратор: ещё удаление позиций, цены для пациента и доступы.</p>
+<div class="card scroll"><table class="tb stack"><thead><tr><th data-i>Почта</th><th data-i>Роль</th><th data-i>Добавлен</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
+</section>
+</main>
+<nav class="bnav" aria-label="Разделы">
+<button data-go="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-i>Главная</span><i class="dot" id="dotHome" hidden></i></button>
+<button data-go="stock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span data-i>Склад</span></button>
+<button class="scanb" data-scan="out" data-ia="Сканировать" aria-label="Сканировать"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
+<button data-go="price"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-i>Мехирон</span></button>
+<button data-go="more" id="moreBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span data-i>Ещё</span><i class="dot" id="dotMore" hidden></i></button>
+</nav>
+</div>
+<!-- ================= ОКНА ================= -->
+<div id="drawerWrap" hidden><aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dName"></aside></div>
+<div class="dlgw" id="moreW" hidden><div class="dlgc sheet" role="dialog" aria-modal="true" aria-labelledby="moreT">
+<h3 id="moreT" data-i>Ещё</h3>
+<div id="moreList"></div>
+<div class="seg langseg" style="margin-top:14px" role="group" aria-label="Язык / שפה"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="he" style="font-family:Heebo,sans-serif">עברית</button></div>
+<div class="acts"><span class="muted" id="moreMe" style="flex:1"></span><button id="logout2" data-i>Выйти</button></div>
+</div></div>
+<div class="dlgw" id="dlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+<h3 id="dlgT" data-i>Позиция</h3>
+<label class="fld"><span data-i>Наименование (как в накладной)</span><input id="eName"></label>
+<div class="grid2">
+<label class="fld"><span data-i>Название на иврите</span><input id="eHe" dir="rtl"></label>
+<label class="fld"><span data-i>Название на английском</span><input id="eEn" dir="ltr"></label>
+<label class="fld"><span data-i>Группа</span><select id="eGrp"></select></label>
+<label class="fld"><span data-i>Поставщик</span><input id="eSup" list="supList"></label>
+<label class="fld"><span data-i>В упаковке (шт)</span><input id="ePer" type="number" min="1" step="any"></label>
+<label class="fld"><span data-i>Единица</span><input id="eUnit" data-ip="таб, мл, шт" placeholder="таб, мл, шт"></label>
+<label class="fld"><span data-i>Упаковок сейчас</span><input id="ePacks" type="number" min="0" step="any"></label>
+<label class="fld"><span data-i>Всего штук сейчас</span><input id="eQty" type="number" min="0" step="any"></label>
+<label class="fld"><span data-i>Мин. остаток (упак.)</span><input id="eMin" type="number" min="0" step="any"></label>
+<label class="fld"><span data-i>Штрихкод</span><input id="eBar" inputmode="numeric"></label>
+<label class="fld"><span data-i>Закупка, ₪</span><input id="eBuy" inputmode="decimal"></label>
+<label class="fld"><span data-i>Пациенту, ₪</span><input id="eSell" inputmode="decimal"></label>
+</div>
+<p class="muted small" id="eSellNote" hidden data-i>Цену для пациента меняет только администратор.</p>
+<div class="acts">
+<button class="p" id="eSave" data-i>Сохранить</button>
+<button id="eClose" data-i>Закрыть</button>
+<button class="s danger adm" id="eDel" style="margin-inline-start:auto" data-i>Удалить</button>
+</div>
+</div></div>
+<div class="dlgw" id="mergeDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="mergeT">
+<h3 id="mergeT" data-i>Объединить две позиции</h3>
+<p class="muted" data-i>Это один и тот же товар. Количество сложится, цены не затрутся, в накладных останется выбранная позиция.</p>
+<div id="mergeChoices"></div>
+<div class="acts"><button class="p" id="mergeOk" data-i>Объединить</button><button id="mergeClose" data-i>Отмена</button></div>
+</div></div>
+<div class="dlgw" id="supDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="supT">
+<h3 id="supT"></h3>
+<label class="fld"><span data-i>Как заказываем</span><select id="supCh"><option value="whatsapp">WhatsApp</option><option value="email" data-i>Почта</option><option value="other" data-i>Другое</option></select></label>
+<label class="fld"><span data-i>Телефон или почта</span><input id="supContact" dir="ltr" placeholder="+972…"></label>
+<div class="acts"><button class="p" id="supSave" data-i>Сохранить</button><button id="supClose" data-i>Отмена</button></div>
+</div></div>
+<div class="dlgw" id="reasonDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="reasonT">
+<h3 id="reasonT" data-i>Причина списания</h3>
+<div class="reasons" id="reasonList"></div>
+<div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
+</div></div>
+<div class="dlgw" id="pickDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pickT">
+<h3 id="pickT" data-i>Привязать штрихкод к позиции</h3>
+<p class="muted" id="pickCode"></p>
+<label class="search"><input id="pickQ" type="search" data-ip="Найти позицию" placeholder="Найти позицию" aria-label="Найти позицию"></label>
+<div id="pickList" style="max-height:50vh;overflow:auto;margin-top:8px"></div>
+<div class="acts"><button id="pickClose" data-i>Отмена</button></div>
+</div></div>
+<div id="scanW" hidden role="dialog" aria-modal="true" aria-label="Сканер">
+<div id="scanTop">
+<button class="rb" id="scanClose" data-ia="Закрыть" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div id="scanMode" role="group" aria-label="Режим"><button data-sm="out" data-i>Списание</button><button data-sm="in" data-i>Приход</button><button data-sm="count" data-i>Пересчёт</button></div>
+<span style="width:44px"></span>
+</div>
+<div id="reader"></div>
+<div id="scanHint" data-i>Наведите камеру на штрихкод упаковки</div>
+<form id="scanManual"><input id="scanCode" inputmode="numeric" data-ip="или введите код вручную" placeholder="или введите код вручную" aria-label="Код"><button class="p" data-i>Найти</button></form>
+<div id="scanRes" hidden></div>
+</div>
+<div id="toast" role="status" hidden><span id="toastT"></span></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="i18n-he.js?v=2"></script>
+<script src="app-core.js?v=2"></script>
+<script src="app-views.js?v=2"></script>
+<script src="app-more.js?v=2"></script>
+<script src="app-start.js?v=2"></script>
+</body>
+</html>

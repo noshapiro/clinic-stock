@@ -1,0 +1,247 @@
+
+/* ================= ВЫБОР И УДАЛЕНИЕ ================= */
+function syncSel(box,btn,ids){
+  const n=ids.filter(id=>picked.has(id)).length;
+  if(box){box.checked=ids.length>0&&n===ids.length;box.indeterminate=n>0&&n<ids.length}
+  if(!btn)return;
+  if(btn.dataset.sure==='1'){btn.disabled=false;return}
+  btn.disabled=n===0;
+  btn.textContent=n?t('Удалить выбранные')+` (${n})`:t('Удалить выбранные');
+}
+function onPick(e,box,btn,idsFn){
+  const ck=e.target;if(!ck.dataset||!ck.dataset.ck)return;
+  if(ck.checked)picked.add(ck.dataset.ck);else picked.delete(ck.dataset.ck);
+  btn.dataset.sure='';syncSel(box,btn,idsFn());
+  if(btn.id==='delPrice')syncMerge();
+}
+function wireAll(box,idsFn){box.onchange=()=>{idsFn().forEach(id=>box.checked?picked.add(id):picked.delete(id));['delStock','delSum','delPrice'].forEach(id=>$(id).dataset.sure='');renderView()}}
+function wireDel(btn,box,idsFn){
+  btn.onclick=async()=>{
+    const ids=idsFn().filter(id=>picked.has(id));if(!ids.length)return;
+    if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.disabled=false;btn.textContent=t('Точно удалить {n}?',{n:ids.length});setTimeout(()=>{btn.dataset.sure='';syncSel(box,btn,idsFn())},3500);return}
+    btn.dataset.sure='';await deleteIds(ids);
+  };
+}
+async function deleteIds(ids){
+  const rows=ids.map(id=>items[id]).filter(Boolean).map(snapshot);if(!rows.length)return;
+  const {error}=await sb.from('items').delete().in('id',rows.map(r=>r.id));
+  if(error){fail('Не удалось удалить',error);return}
+  rows.forEach(r=>picked.delete(r.id));
+  const label=rows.length===1?t('удаление')+' «'+rows[0].name+'»':t('удаление {n} поз.',{n:rows.length});
+  const u=pushUndo(label,{deleted:rows});
+  toast(rows.length===1?t('Удалено')+': '+rows[0].name:t('Удалено позиций: {n}',{n:rows.length}),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});
+  loadAll();
+}
+wireAll($('ckStock'),()=>stockIds);wireDel($('delStock'),$('ckStock'),()=>stockIds);
+wireAll($('ckSum'),()=>sumIds);wireDel($('delSum'),$('ckSum'),()=>sumIds);
+wireAll($('ckPrice'),()=>priceIds);wireDel($('delPrice'),$('ckPrice'),()=>priceIds);
+
+/* ================= ОБЪЕДИНЕНИЕ ================= */
+function syncMerge(){const n=priceIds.filter(id=>picked.has(id)).length;$('mergePrice').disabled=n!==2;$('mergePrice').textContent=n===2?t('Объединить 2 позиции'):t('Объединить')}
+function mergeChoice(it){
+  const en=enOf(it);
+  return `<label class="fld" style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line2);border-radius:10px;margin-bottom:8px">
+    <input type="radio" name="mergeKeep" value="${esc(it.id)}" style="margin-top:3px">
+    <span><b style="color:var(--ink)">${esc(it.name)}</b>${en?`<br><span class="muted">${esc(en)}</span>`:''}<br><span class="muted">${esc(t('Остаток'))}: ${fmtN(it.qty)} · ${esc(t('закупка'))} ${it.buy_price??'—'} · ${esc(t('пациенту'))} ${it.sell_price??'—'}</span></span>
+  </label>`;
+}
+function openMerge(){
+  const ids=priceIds.filter(id=>picked.has(id));
+  if(ids.length!==2||!items[ids[0]]||!items[ids[1]])return;
+  const pair=ids.map(id=>items[id]);
+  const prefer=pair.find(it=>isHe(it.name)&&!isHe(pair.find(x=>x.id!==it.id).name))||pair.find(it=>it.sell_price!=null&&pair.find(x=>x.id!==it.id).sell_price==null)||pair[0];
+  $('mergeChoices').innerHTML=`<p class="muted">${esc(t('Какое название оставить:'))}</p>`+pair.map(mergeChoice).join('');
+  const radio=$('mergeChoices').querySelector(`input[value="${prefer.id}"]`);if(radio)radio.checked=true;
+  $('mergeDlg').hidden=false;
+}
+$('mergePrice').onclick=openMerge;
+$('mergeClose').onclick=()=>{$('mergeDlg').hidden=true};
+$('mergeDlg').onclick=e=>{if(e.target===$('mergeDlg'))$('mergeDlg').hidden=true};
+$('mergeOk').onclick=async()=>{
+  const keepId=$('mergeChoices').querySelector('input[name=mergeKeep]:checked')?.value;
+  const ids=priceIds.filter(id=>picked.has(id)),dropId=ids.find(id=>id!==keepId);
+  if(!keepId||!dropId)return;
+  $('mergeOk').disabled=true;
+  try{await mergePair(keepId,dropId);$('mergeDlg').hidden=true;toast(t('Объединено в «{n}». Вторая позиция убрана.',{n:items[keepId].name}))}
+  catch(e){fail('Не удалось объединить',e)}
+  $('mergeOk').disabled=false;
+};
+async function allReceiptLines(){
+  const out=[];
+  for(let from=0;;from+=1000){const {data,error}=await sb.from('receipts').select('id,lines').range(from,from+999);if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break}
+  return out;
+}
+async function mergePair(keepId,dropId){
+  const keep=items[keepId],drop=items[dropId];
+  if(!keep||!drop||keepId===dropId)throw new Error(t('выберите две разные позиции'));
+  const keepBefore=snapshot(keep),dropSnap=snapshot(drop);
+  const later=(a,b)=>!a?b:!b?a:String(a)>String(b)?a:b;
+  const earlier=(a,b)=>!a?b:!b?a:String(a)<String(b)?a:b;
+  const merged={...keep,
+    qty:(+keep.qty||0)+(+drop.qty||0),
+    buy_price:keep.buy_price??drop.buy_price??null,
+    sell_price:keep.sell_price??drop.sell_price??null,
+    name_he:keep.name_he||drop.name_he||(isHe(keep.name)?keep.name:isHe(drop.name)?drop.name:''),
+    name_en:keep.name_en||drop.name_en||enOf(keep)||enOf(drop)||'',
+    unit:keep.unit||drop.unit||'',
+    per_pack:(+keep.per_pack||1)>1?keep.per_pack:(+drop.per_pack||1),
+    min_packs:Math.max(+keep.min_packs||0,+drop.min_packs||0),
+    last_in:later(keep.last_in,drop.last_in),
+    expiry:earlier(keep.expiry,drop.expiry),
+    grp:keep.grp&&keep.grp!=='Прочее'?keep.grp:(drop.grp||keep.grp||'Прочее'),
+    barcode:keep.barcode||drop.barcode||'',
+    supplier:keep.supplier||drop.supplier||''
+  };
+  const changed=[];
+  for(const r of await allReceiptLines()){
+    const lines=r.lines||[];
+    if(!lines.some(l=>l&&l.item_id===dropId))continue;
+    const next=lines.map(l=>l&&l.item_id===dropId?{...l,item_id:keepId,created:false}:l);
+    const {error}=await sb.from('receipts').update({lines:next}).eq('id',r.id);if(error)throw error;
+    changed.push({id:r.id,lines});
+  }
+  if(hasV2){await sb.from('batches').update({item_id:keepId}).eq('item_id',dropId)}
+  try{await saveItem(merged)}
+  catch(e){for(const c of changed)await sb.from('receipts').update({lines:c.lines}).eq('id',c.id);throw e}
+  const {error}=await sb.from('items').delete().eq('id',dropId);
+  if(error){await saveItem({...keepBefore,id:keepId});for(const c of changed)await sb.from('receipts').update({lines:c.lines}).eq('id',c.id);throw error}
+  delete items[dropId];picked.delete(keepId);picked.delete(dropId);
+  pushUndo(t('объединение')+' «'+drop.name+'» + «'+keep.name+'»',{merge:{keep:keepBefore,drop:dropSnap,receipts:changed}});
+  await loadAll();
+}
+
+/* ================= МЕХИРОН ================= */
+const priceClosed=new Set();
+const grpOf=it=>GROUPS.includes(it.grp)?it.grp:'Прочее';
+const FOOD_BRANDS=[['Hills',/hills|hill['’]s|хиллс|הילס/i],['Royal Canin',/royal\s*canin|\broyal\b|роял|רויאל/i],['Purina',/purina|pro\s*plan|пурина|פורינה/i],['Specific',/\bspecific\b|ספסיפיק/i],['Farmina',/farmina|фармина|פארמינה/i],['Brit',/\bbrit\b|брит/i],['Monge',/monge|монж|מונג/i],['Acana',/acana|акана/i],['Orijen',/orijen|ориджен/i]];
+function foodBrand(it){
+  const blob=[it.name,it.name_en,it.name_he].filter(Boolean).join(' ');
+  for(const [label,re] of FOOD_BRANDS) if(re.test(blob)) return label;
+  const m=String(it.name_en||it.name||'').match(/[A-Za-z][A-Za-z0-9'’.&-]{1,}/);
+  if(!m||/^[a-z]\/[a-z]$/i.test(m[0])) return t('Другие');
+  return m[0].replace(/^[a-z]/,c=>c.toUpperCase());
+}
+function renderPrice(){
+  const q=norm($('pq').value);
+  const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort((a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru'));
+  $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам. Цены за упаковку: закупка из накладной, цена для пациента — вручную.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
+  const row=it=>{
+    const en=enOf(it);
+    return `<tr data-id="${esc(it.id)}">
+      <td class="ck adm"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))}"></td>
+      <td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button></td>
+      <td>${en?esc(en):'<span class="miss">—</span>'}</td>
+      <td class="n"><input data-k="buy_price" inputmode="decimal" value="${it.buy_price??''}" placeholder="${esc(t('из накладной'))}" aria-label="${esc(t('Закупка, ₪'))}"></td>
+      <td class="n"><input data-k="sell_price" inputmode="decimal" value="${it.sell_price??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту, ₪'))}"${isAdmin?'':' disabled'}></td>
+      <td><button class="s" data-ed="${esc(it.id)}">${esc(t('Изменить'))}</button></td>
+    </tr>`;
+  };
+  let html='',visible=[];
+  if(!list.length)html=`<tr><td colspan="6" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Пока нет позиций'))}</td></tr>`;
+  else GROUPS.forEach(g=>{
+    const part=list.filter(it=>grpOf(it)===g);if(!part.length)return;
+    const open=!priceClosed.has(g);
+    html+=`<tr class="grp"><td colspan="6"><button type="button" class="grpbtn" data-grp="${esc(g)}" aria-expanded="${open}"><span aria-hidden="true">${open?'▾':'▸'}</span>${esc(t(g))}<span class="cnt">${part.length}</span></button></td></tr>`;
+    if(!open)return;
+    if(g!=='Корма'){html+=part.map(row).join('');visible.push(...part.map(it=>it.id));return}
+    const buckets=new Map();
+    part.forEach(it=>{const b=foodBrand(it);if(!buckets.has(b))buckets.set(b,[]);buckets.get(b).push(it)});
+    [...buckets.keys()].sort((a,b)=>a===t('Другие')?1:b===t('Другие')?-1:a.localeCompare(b,'en')).forEach(b=>{
+      const key=g+'·'+b,subOpen=!priceClosed.has(key),rows=buckets.get(b);
+      html+=`<tr class="sub"><td colspan="6"><button type="button" class="subbtn" data-sub="${esc(key)}" aria-expanded="${subOpen}"><span aria-hidden="true">${subOpen?'▾':'▸'}</span>${esc(b)}<span class="cnt">${rows.length}</span></button></td></tr>`;
+      if(subOpen){html+=rows.map(row).join('');visible.push(...rows.map(it=>it.id))}
+    });
+  });
+  priceIds=visible;$('priceBody').innerHTML=html;
+  syncSel($('ckPrice'),$('delPrice'),priceIds);syncMerge();
+}
+$('pq').oninput=renderPrice;
+$('priceFold').onclick=()=>{GROUPS.forEach(g=>priceClosed.add(g));renderPrice()};
+$('priceOpen').onclick=()=>{priceClosed.clear();renderPrice()};
+$('priceBody').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const key=b.dataset.grp||b.dataset.sub;
+  if(key){priceClosed.has(key)?priceClosed.delete(key):priceClosed.add(key);renderPrice();return}
+  if(b.dataset.ed)openEdit(b.dataset.ed);
+};
+$('priceBody').onchange=async e=>{
+  if(e.target.dataset.ck){onPick(e,$('ckPrice'),$('delPrice'),()=>priceIds);return}
+  const inp=e.target;if(!inp.dataset.k)return;
+  const id=inp.closest('tr')?.dataset.id,it=items[id];if(!it)return;
+  const raw=String(inp.value).trim().replace(',','.');const v=raw===''?null:num(raw);
+  if(raw!==''&&v==null){inp.value=it[inp.dataset.k]??'';return}
+  try{await setField(id,{[inp.dataset.k]:v});toast(t('Цена сохранена'))}
+  catch(err){fail('Не удалось сохранить цену',err);inp.value=it[inp.dataset.k]??''}
+};
+
+/* ================= СВОДНАЯ ================= */
+let sortK='he',sortDir=1;
+const grpIdx=g=>{const i=GROUPS.indexOf(g);return i<0?GROUPS.length-1:i};
+function renderSum(){
+  const q=norm($('sq').value),grouped=$('byGroup').checked;
+  const val={he:it=>heOf(it),en:it=>enOf(it).toLowerCase(),grp:it=>grpIdx(it.grp),packs:it=>packsOf(it),qty:it=>it.qty};
+  const cmp=(a,b)=>{const x=val[sortK](a),y=val[sortK](b);const r=typeof x==='number'?x-y:(!x&&y?1:x&&!y?-1:String(x).localeCompare(String(y),isHe(x)?'he':'en'));return r*sortDir||a.name.localeCompare(b.name)};
+  const list=Object.values(items).filter(inStock).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort(cmp);
+  sumIds=list.map(it=>it.id);
+  const row=it=>{const he=heOf(it),en=enOf(it),u=esc(uL(it.unit));return `<tr>
+    <td class="ck adm"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))}"></td>
+    <td>${he?`<button class="astext he" data-open="${esc(it.id)}">${esc(he)}</button>`:`<button class="s" data-ed="${esc(it.id)}">${esc(t('Добавить'))}</button>`}</td>
+    <td>${en?`<button class="astext" data-open="${esc(it.id)}">${esc(en)}</button>`:'<span class="miss">—</span>'}</td>
+    <td>${esc(gL(it.grp))}</td>
+    <td class="n">${fmtN(packsOf(it))}</td>
+    <td class="n">${it.per_pack>1?`<b>${fmtN(it.qty)}</b> ${u}`:'<span class="miss">—</span>'}</td>
+    <td><button class="s" data-ed="${esc(it.id)}">${esc(t('Изменить'))}</button></td></tr>`};
+  let html='';
+  if(!list.length)html=`<tr><td colspan="7" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Склад пуст'))}</td></tr>`;
+  else if(grouped)GROUPS.forEach(g=>{const part=list.filter(it=>grpOf(it)===g);if(part.length)html+=`<tr class="grp"><td colspan="7" style="padding:12px 10px">${esc(t(g))}<span class="cnt">${part.length}</span></td></tr>`+part.map(row).join('')});
+  else html=list.map(row).join('');
+  $('sumBody').innerHTML=html;
+  syncSel($('ckSum'),$('delSum'),sumIds);
+  document.querySelectorAll('#sumTable th').forEach(th=>{if(!th.dataset.s)return;const on=th.dataset.s===sortK;on?th.setAttribute('aria-sort',sortDir>0?'ascending':'descending'):th.removeAttribute('aria-sort');th.querySelector('.ar').textContent=on?(sortDir>0?' ↑':' ↓'):''});
+  const miss=Object.values(items).filter(it=>!it.name_he||!it.name_en).length;
+  $('fillBtn').hidden=!miss;$('fillNote').textContent=miss?t('У {n} поз. не хватает названия на иврите или английском.',{n:miss}):'';
+}
+document.querySelector('#sumTable thead').onclick=e=>{const th=e.target.closest('th');if(!th||!th.dataset.s)return;if(sortK===th.dataset.s)sortDir=-sortDir;else{sortK=th.dataset.s;sortDir=1}renderSum()};
+$('sumBody').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.ed)openEdit(b.dataset.ed)};
+$('sumBody').onchange=e=>onPick(e,$('ckSum'),$('delSum'),()=>sumIds);
+$('sq').oninput=renderSum;$('byGroup').onchange=renderSum;
+
+async function ai(body){
+  const {data,error}=await sb.functions.invoke('rapid-endpoint',{body});
+  if(error){
+    let m=error.message;
+    try{const j=await error.context.json();if(j.error)m=j.error;else if(j.code==='NOT_FOUND')m=t('сервер распознавания ещё не включён');else if(j.message)m=j.message}catch(_){}
+    throw new Error(m);
+  }
+  if(data&&data.error)throw new Error(data.error);
+  return data;
+}
+$('fillBtn').onclick=async()=>{
+  const todo=Object.values(items).filter(it=>!it.name_he||!it.name_en);
+  $('fillBtn').disabled=true;
+  try{
+    for(let i=0;i<todo.length;i+=40){
+      $('fillNote').textContent=t('Заполняю… {a}/{b}',{a:i,b:todo.length});
+      const part=todo.slice(i,i+40);
+      const res=await ai({mode:'names',items:part.map(it=>({id:it.id,name:it.name,name_he:it.name_he||null,name_en:it.name_en||null,unit:it.unit}))});
+      for(const r of (Array.isArray(res)?res:[])){const it=items[r.id];if(!it)continue;
+        await saveItem({...it,name_he:it.name_he||String(r.name_he||''),name_en:it.name_en||String(r.name_en||''),grp:it.grp&&it.grp!=='Прочее'?it.grp:(GROUPS.includes(r.grp)?r.grp:'Прочее')})}
+    }
+  }catch(e){$('fillNote').textContent=t('Не удалось')+': '+e.message}
+  $('fillBtn').disabled=false;renderSum();
+};
+
+/* ================= СОТРУДНИКИ ================= */
+async function loadTeam(){
+  if(!isAdmin)return;
+  const {data,error}=await sb.from('members').select('*').order('added_at');
+  if(error){$('teamMsg').textContent=error.message;return}
+  $('teamBody').innerHTML=data.map(m=>`<tr><td class="ltr">${esc(m.email)}</td><td>${esc(t(m.role==='admin'?'Администратор':'Сотрудник'))}</td><td>${fmtD(String(m.added_at).slice(0,10))}</td><td class="n">${norm(m.email)===norm(me)?`<span class="muted">${esc(t('это вы'))}</span>`:`<button class="s danger" data-rm="${esc(m.email)}">${esc(t('Убрать доступ'))}</button>`}</td></tr>`).join('');
+}
+$('teamForm').onsubmit=async e=>{e.preventDefault();const email=$('tEmail').value.trim().toLowerCase();
+  const {error}=await sb.from('members').upsert({email,role:$('tRole').value});
+  $('teamMsg').textContent=error?error.message:t('Добавлено: {e}. Пусть сотрудник зарегистрируется с этой почтой.',{e:email});
+  if(!error){$('tEmail').value='';loadTeam()}};
+$('teamBody').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=t('Точно убрать?');setTimeout(()=>{b.dataset.sure='';b.textContent=t('Убрать доступ')},3000);return}
+  const {error}=await sb.from('members').delete().eq('email',b.dataset.rm);$('teamMsg').textContent=error?error.message:t('Доступ убран');loadTeam()};

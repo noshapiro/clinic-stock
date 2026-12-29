@@ -1,0 +1,115 @@
+
+<!-- ================= ОКНА ================= -->
+<style>
+@media(max-width:899px){.hide-m{display:none!important}#stockSort,#undoBtn,#delStock{display:none!important}[data-view=stock] .vhead{flex-wrap:nowrap;align-items:center}[data-view=stock] .vhead>div:first-child{min-width:0}}
+body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
+@media(min-width:900px){.mob{display:none!important}}
+.dlgw{position:fixed;inset:0;background:rgba(29,22,48,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+.dlgc{background:#fff;border:1px solid var(--line2);border-radius:18px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.dlgc h3{margin:0 0 14px;font-weight:700;font-size:20px}
+@media(max-width:600px){.dlgw{align-items:flex-end;padding:0}.dlgc{border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));max-height:94vh}}
+.dtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dtiles div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.dtiles b{display:block;font-size:22px;font-weight:600;line-height:1.2}
+.reasons{display:flex;gap:6px;flex-wrap:wrap}
+.wobox{border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;background:#fff}
+.bt{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.bt th{font-size:12px;color:var(--soft);font-weight:600;text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+.bt td{font-size:14px;padding:9px 10px;border-bottom:1px solid #f3f0f8}
+.hrow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:60;display:flex;align-items:center;gap:8px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;box-shadow:0 12px 30px -12px rgba(29,22,48,.6);max-width:min(560px,calc(100vw - 24px))}
+#toast.err{background:#7a1030}
+#toast span{flex:1;font-size:15px;line-height:1.35}
+#toast button{border:0;background:transparent;color:#c4b5fd;font-weight:700;min-height:40px;padding:0 10px}
+#toast button.box{background:rgba(255,255,255,.1)}
+@media(max-width:899px){#toast{bottom:calc(92px + env(safe-area-inset-bottom));left:12px;right:12px;transform:none;max-width:none}}
+#scanW{position:fixed;inset:0;z-index:50;background:#141019;color:#fff;display:flex;flex-direction:column}
+#scanTop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 14px 10px}
+#scanTop .rb{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;background:rgba(255,255,255,.14);border:0;color:#fff}
+#scanMode{display:flex;background:rgba(255,255,255,.14);border-radius:22px;padding:3px}
+#scanMode button{border:0;border-radius:20px;background:transparent;color:#fff;font-size:13px;min-height:38px;padding:0 10px}
+#scanMode button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#reader{flex:1;min-height:200px;position:relative;overflow:hidden}
+#reader video{width:100%!important;height:100%!important;object-fit:cover}
+#scanHint{text-align:center;color:#e4dff0;font-size:15px;padding:8px 16px}
+#scanManual{display:flex;gap:8px;padding:0 14px 10px}
+#scanManual input{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}
+#scanRes{background:#fff;color:var(--ink);border-radius:24px 24px 0 0;padding:16px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.sheet .opt{justify-content:flex-start;gap:14px;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:54px;width:100%;font-weight:500;font-size:16px;background:#fff}
+</style>
+
+<div id="drawerWrap" hidden><aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dName"></aside></div>
+
+<div class="dlgw" id="moreW" hidden><div class="dlgc sheet" role="dialog" aria-modal="true" aria-labelledby="moreT">
+  <h3 id="moreT" data-i>Ещё</h3>
+  <div id="moreList"></div>
+  <div class="seg langseg" style="margin-top:14px" role="group" aria-label="Язык / שפה"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="he" style="font-family:Heebo,sans-serif">עברית</button></div>
+  <div class="acts"><span class="muted" id="moreMe" style="flex:1"></span><button id="logout2" data-i>Выйти</button></div>
+</div></div>
+
+<div class="dlgw" id="dlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <h3 id="dlgT" data-i>Позиция</h3>
+  <label class="fld"><span data-i>Наименование (как в накладной)</span><input id="eName"></label>
+  <div class="grid2">
+    <label class="fld"><span data-i>Название на иврите</span><input id="eHe" dir="rtl"></label>
+    <label class="fld"><span data-i>Название на английском</span><input id="eEn" dir="ltr"></label>
+    <label class="fld"><span data-i>Группа</span><select id="eGrp"></select></label>
+    <label class="fld"><span data-i>Поставщик</span><input id="eSup" list="supList"></label>
+    <label class="fld"><span data-i>В упаковке (шт)</span><input id="ePer" type="number" min="1" step="any"></label>
+    <label class="fld"><span data-i>Единица</span><input id="eUnit" data-ip="таб, мл, шт" placeholder="таб, мл, шт"></label>
+    <label class="fld"><span data-i>Упаковок сейчас</span><input id="ePacks" type="number" min="0" step="any"></label>
+    <label class="fld"><span data-i>Всего штук сейчас</span><input id="eQty" type="number" min="0" step="any"></label>
+    <label class="fld"><span data-i>Мин. остаток (упак.)</span><input id="eMin" type="number" min="0" step="any"></label>
+    <label class="fld"><span data-i>Штрихкод</span><input id="eBar" inputmode="numeric"></label>
+    <label class="fld"><span data-i>Закупка, ₪</span><input id="eBuy" inputmode="decimal"></label>
+    <label class="fld"><span data-i>Пациенту, ₪</span><input id="eSell" inputmode="decimal"></label>
+  </div>
+  <p class="muted small" id="eSellNote" hidden data-i>Цену для пациента меняет только администратор.</p>
+  <div class="acts">
+    <button class="p" id="eSave" data-i>Сохранить</button>
+    <button id="eClose" data-i>Закрыть</button>
+    <button class="s danger adm" id="eDel" style="margin-inline-start:auto" data-i>Удалить</button>
+  </div>
+</div></div>
+
+<div class="dlgw" id="mergeDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="mergeT">
+  <h3 id="mergeT" data-i>Объединить две позиции</h3>
+  <p class="muted" data-i>Это один и тот же товар. Количество сложится, цены не затрутся, в накладных останется выбранная позиция.</p>
+  <div id="mergeChoices"></div>
+  <div class="acts"><button class="p" id="mergeOk" data-i>Объединить</button><button id="mergeClose" data-i>Отмена</button></div>
+</div></div>
+
+<div class="dlgw" id="supDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="supT">
+  <h3 id="supT"></h3>
+  <label class="fld"><span data-i>Как заказываем</span><select id="supCh"><option value="whatsapp">WhatsApp</option><option value="email" data-i>Почта</option><option value="other" data-i>Другое</option></select></label>
+  <label class="fld"><span data-i>Телефон или почта</span><input id="supContact" dir="ltr" placeholder="+972…"></label>
+  <div class="acts"><button class="p" id="supSave" data-i>Сохранить</button><button id="supClose" data-i>Отмена</button></div>
+</div></div>
+
+<div class="dlgw" id="reasonDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="reasonT">
+  <h3 id="reasonT" data-i>Причина списания</h3>
+  <div class="reasons" id="reasonList"></div>
+  <div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
+</div></div>
+
+<div class="dlgw" id="pickDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pickT">
+  <h3 id="pickT" data-i>Привязать штрихкод к позиции</h3>
+  <p class="muted" id="pickCode"></p>
+  <label class="search"><input id="pickQ" type="search" data-ip="Найти позицию" placeholder="Найти позицию" aria-label="Найти позицию"></label>
+  <div id="pickList" style="max-height:50vh;overflow:auto;margin-top:8px"></div>
+  <div class="acts"><button id="pickClose" data-i>Отмена</button></div>
+</div></div>
+
+<div id="scanW" hidden role="dialog" aria-modal="true" aria-label="Сканер">
+  <div id="scanTop">
+    <button class="rb" id="scanClose" data-ia="Закрыть" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div id="scanMode" role="group" aria-label="Режим"><button data-sm="out" data-i>Списание</button><button data-sm="in" data-i>Приход</button><button data-sm="count" data-i>Пересчёт</button></div>
+    <span style="width:44px"></span>
+  </div>
+  <div id="reader"></div>
+  <div id="scanHint" data-i>Наведите камеру на штрихкод упаковки</div>
+  <form id="scanManual"><input id="scanCode" inputmode="numeric" data-ip="или введите код вручную" placeholder="или введите код вручную" aria-label="Код"><button class="p" data-i>Найти</button></form>
+  <div id="scanRes" hidden></div>
+</div>
+
+<div id="toast" role="status" hidden><span id="toastT"></span></div>

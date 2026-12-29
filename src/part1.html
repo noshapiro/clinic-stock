@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Склад клиники</title>
+<meta name="theme-color" content="#6d28d9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--panel:#fcfbff;--line:#eeeaf5;--line2:#e6e1f0;--ink:#1d1630;--ink2:#4b4560;--soft:#6b6480;--acc:#6d28d9;--acc2:#5b21b6;--tint:#f4f0ff;--warn:#a3163a;--warnbg:#fff1f4;--amber:#9a5a00;--amberbg:#fff6e8;--ok:#137a3e;--okbg:#e8f7ee;--f:"Hanken Grotesk",system-ui,sans-serif}
+html[lang=he]{--f:"Heebo","Hanken Grotesk",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:clamp(28px,4vw,38px);font-weight:600;letter-spacing:-.01em}
+h2{font-size:18px;font-weight:700}
+button,.btn{font:600 15px var(--f);min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+button.p,.btn.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.p:hover,.btn.p:hover{background:var(--acc2)}
+button.s{background:transparent;color:var(--acc);border-color:transparent;padding:0 10px}
+button.danger{color:var(--warn)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,label.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:16px var(--f);background:#fff;color:var(--ink);border:1px solid var(--line2);border-radius:10px;padding:8px 12px;min-height:44px;width:100%}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--acc)}
+a{color:var(--acc)}
+.muted{color:var(--soft);font-size:14px}
+.small{font-size:13px}
+.n{text-align:end;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.err{color:var(--warn)}
+.he{direction:rtl;unicode-bidi:isolate}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.miss{color:#b9b3c8}
+[hidden]{display:none!important}
+.chip{display:inline-flex;align-items:center;font-size:13px;font-weight:700;border-radius:20px;padding:3px 10px;white-space:nowrap}
+.c-warn{color:var(--warn);background:var(--warnbg)}.c-amber{color:var(--amber);background:var(--amberbg)}.c-ok{color:var(--ok);background:var(--okbg)}.c-acc{color:var(--acc);background:var(--tint)}
+.pill{flex:none;border:1px solid var(--line2);border-radius:20px;padding:0 14px;min-height:38px;background:#fff;color:var(--ink);font:500 14px var(--f)}
+.pill[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+.pill.lowp{border-color:#f5c2cf;background:var(--warnbg);color:var(--warn);font-weight:600}
+.pill.lowp[aria-pressed=true]{background:var(--warn);color:#fff;border-color:var(--warn)}
+.pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.bar .grow{flex:1 1 240px;width:auto}
+.bar select{width:auto;flex:0 1 auto}
+.search{display:flex;align-items:center;gap:10px;border:1px solid var(--line2);border-radius:12px;padding:0 6px 0 14px;min-height:46px;background:#fff}
+.search input{border:0;outline:0;padding:0;min-height:42px;background:transparent}
+.search:focus-within{outline:3px solid var(--acc);outline-offset:1px}
+.card{border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+.card>.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.step{display:inline-flex;align-items:center;gap:6px}
+.step button{width:42px;height:42px;min-height:42px;padding:0;border-radius:11px;font-size:21px;font-weight:600}
+.step .v{min-width:34px;text-align:center;font-weight:700}
+.step .u{min-height:42px;height:42px;padding:0 10px;border:0;background:var(--tint);color:var(--acc);font-size:14px;width:auto}
+.empty{padding:28px 10px;color:var(--soft);text-align:center}
+.chk{display:flex;align-items:center;gap:8px;color:var(--soft);min-height:44px;font-size:15px}
+.fld{display:block;font-size:14px;color:var(--soft);margin-bottom:12px}
+.fld>input,.fld>select{margin-top:4px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= ВХОД ================= -->
+<style>
+.authwrap{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(160deg,#f4f0ff 0%,#fff 60%)}
+.authcard{width:min(420px,100%);background:#fff;border:1px solid var(--line2);border-radius:20px;padding:28px;box-shadow:0 20px 60px -30px rgba(109,40,217,.35)}
+.authcard h1{font-size:36px;color:var(--acc);margin-bottom:6px}
+.authcard form{display:grid;gap:12px;margin-top:20px}
+.authcard label{font-size:14px;color:var(--soft)}
+.seg{display:flex;background:var(--tint);border-radius:12px;padding:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--soft);font-weight:600;min-height:38px;border-radius:9px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+#authMsg{min-height:22px;font-size:14px}
+</style>
+<section id="auth" class="authwrap" hidden>
+  <div class="authcard">
+    <h1 data-i>Склад клиники</h1>
+    <div class="muted" data-i>Учёт медикаментов и расходников</div>
+    <div class="seg" id="authSeg" style="margin-top:18px">
+      <button type="button" data-m="in" aria-pressed="true" data-i>Вход</button>
+      <button type="button" data-m="up" aria-pressed="false" data-i>Регистрация</button>
+    </div>
+    <form id="authForm">
+      <label><span data-i>Эл. почта</span><input id="aEmail" type="email" autocomplete="email" required></label>
+      <label><span data-i>Пароль</span><input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="p" id="aSubmit" data-i>Войти</button>
+      <button type="button" class="s" id="aForgot" data-i>Забыли пароль?</button>
+      <div id="authMsg" role="status"></div>
+    </form>
+    <div class="seg langseg" style="margin-top:14px" role="group" aria-label="Язык / שפה"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="he" style="font-family:Heebo,sans-serif">עברית</button></div>
+  </div>
+</section>
+
+<section id="newpass" class="authwrap" hidden>
+  <form class="authcard" id="npForm">
+    <h1 style="font-size:30px" data-i>Новый пароль</h1>
+    <label class="muted"><span data-i>Пароль (минимум 6 символов)</span><input id="npPass" type="password" autocomplete="new-password" minlength="6" required></label>
+    <p></p><button class="p" data-i>Сохранить пароль</button>
+    <div id="npMsg" class="muted" role="status"></div>
+  </form>
+</section>
+
+<section id="pending" class="authwrap" hidden>
+  <div class="authcard">
+    <h1 style="font-size:30px" data-i>Ожидает доступа</h1>
+    <p><span data-i>Аккаунт создан, но ещё не добавлен в список сотрудников клиники:</span> <b id="pendEmail"></b></p>
+    <p class="muted" data-i>Попросите администратора добавить эту почту во вкладке «Сотрудники», затем нажмите «Проверить снова».</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="p" id="pendRetry" data-i>Проверить снова</button><button id="pendOut" data-i>Выйти</button></div>
+  </div>
+</section>
+
+<!-- ================= ПРИЛОЖЕНИЕ ================= -->
+<style>
+.shell{display:flex;min-height:100vh}
+.side{flex:none;width:244px;border-inline-end:1px solid var(--line);background:var(--panel);padding:22px 14px;display:flex;flex-direction:column;gap:24px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--acc);display:grid;place-items:center;flex:none}
+.brand b{display:block;font-size:17px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{justify-content:flex-start;gap:12px;border:0;background:transparent;color:var(--ink2);font-weight:500;padding:0 12px;min-height:42px;border-radius:10px}
+.nav button:hover{background:var(--tint);color:var(--acc)}
+.nav button[aria-current=page]{background:var(--tint);color:var(--acc);font-weight:700}
+.nav .cnt{margin-inline-start:auto;background:var(--warn);color:#fff;font-size:12px;font-weight:700;border-radius:20px;padding:1px 8px}
+.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:0 4px}
+.me{display:flex;align-items:center;gap:10px}
+.ava{width:36px;height:36px;border-radius:50%;background:#ede9fe;color:var(--acc);font-weight:700;display:grid;place-items:center;flex:none}
+#main{flex:1;min-width:0;padding:26px clamp(16px,3vw,40px) 120px;display:flex;flex-direction:column;gap:22px;max-width:1360px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top .search{flex:1 1 300px}
+.vhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.vhead p{margin:4px 0 0;color:var(--soft)}
+.bnav{display:none}
+.mhead{display:none}
+#drawerWrap{position:fixed;inset:0;z-index:20;background:rgba(29,22,48,.32);display:flex;justify-content:flex-end}
+#drawer{width:min(460px,100%);height:100%;background:var(--panel);border-inline-start:1px solid var(--line);overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:16px;box-shadow:-20px 0 50px -30px rgba(29,22,48,.4)}
+@media(max-width:899px){
+  .side{display:none}
+  #main{padding:18px 16px 130px;gap:16px}
+  .top{display:none}
+  .mhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;height:calc(76px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line);justify-content:space-around;align-items:flex-start;padding-top:6px}
+  .bnav button{flex-direction:column;gap:2px;border:0;background:transparent;font-size:11px;font-weight:600;color:var(--soft);min-width:62px;padding:0 4px;min-height:56px;position:relative}
+  .bnav button[aria-current=page]{color:var(--acc);font-weight:700}
+  .bnav .scanb{width:58px;height:58px;min-height:58px;margin-top:-20px;border-radius:18px;background:var(--acc);color:#fff;box-shadow:0 8px 20px -8px rgba(109,40,217,.7);min-width:0;padding:0}
+  .bnav .dot{position:absolute;top:2px;inset-inline-end:14px;width:9px;height:9px;border-radius:50%;background:var(--warn)}
+  #drawer{width:100%;border:0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+  #drawerWrap{background:transparent}
+}
+</style>
+<div id="app" class="shell" hidden>
+<aside class="side" aria-label="Меню">
+  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></div><div><b data-i>Склад клиники</b><span class="muted small" data-i>Ветклиника</span></div></div>
+  <nav class="nav" id="sideNav"></nav>
+  <div class="foot">
+    <div class="seg langseg" role="group" aria-label="Язык / שפה"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="he" style="font-family:Heebo,sans-serif">עברית</button></div>
+    <div class="me"><div class="ava" id="meAva">·</div><div style="line-height:1.3;flex:1;min-width:0"><div id="meName" style="font-weight:600;overflow:hidden;text-overflow:ellipsis"></div><div class="muted small" id="meRole"></div></div><button class="s" id="logout" data-i data-ia="Выйти" style="padding:0 6px">Выйти</button></div>
+  </div>
+</aside>
+
+<main id="main">
+  <div class="top">
+    <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="gq" type="search" data-ip="Найти препарат, расходник или штрихкод" placeholder="Найти препарат, расходник или штрихкод" aria-label="Поиск" autocomplete="off"></label>
+    <button data-scan="out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span data-i>Сканировать</span></button>
+    <button class="p" data-go="intake"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i>Новая накладная</span></button>
+  </div>
+  <div id="v2note" class="card" hidden style="padding:14px 18px;background:var(--amberbg);border-color:#f6d9a8"><b data-i>Нужно обновить базу.</b> <span data-i>Партии, журнал, поставщики и штрихкоды заработают после запуска файла update-v2.sql в Supabase → SQL Editor.</span></div>
