@@ -26,9 +26,28 @@ function missingRows(){
   ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>{if(r.ns||seen.has(r.en))return;seen.add(r.en);if(!(rndMatch[rKey(L,S,r)]||[]).length)out.push(r)})));
   return out;
 }
+/* обход 29.12.2026, сохранённый до создания таблицы истории — превращается в черновик */
+const RECOVER=[{kind:'w',title:'Раз в неделю',started_at:'2026-12-29T12:25:00Z',by_email:'noshapiro4@gmail.com',marks:(()=>{const m={},a=(s,en,mk,v)=>m['w|'+s+'|'+en]={m:mk,...(v!=null?{v:String(v)}:{})};
+  a('vac','Cat vaccines','ok');a('vac','Dog vaccines','ok');a('vac','Rabies vaccine','low');
+  a('food',"Hill's c/d cat 3 kg",'ok',2);a('food',"Hill's c/d dog 4 kg",'ok',4);a('food','Royal Canin Early Renal 4 kg','ok',4);
+  a('food','Royal Canin Gastrointestinal cat 2 kg','ok',4);a('food','Royal Canin Gastrointestinal cat 4 kg','low',0);
+  a('food','Royal Canin Gastrointestinal Fibre Response 2 kg','ok',5);a('food','Royal Canin Gastrointestinal Low Fat','ok');a('food','Royal Canin Hypoallergenic','ok');
+  a('food','Royal Canin Neutered 3.5 kg','ok',6);a('food','Royal Canin Recovery','low',13);a('food','Royal Canin Renal Select 2 kg','ok',4);
+  a('food','Royal Canin Sensitivity Control','ok');a('food','Royal Canin Urinary 3.5 kg','low',1);a('food',"Hill's z/d dog 1 kg",'ok',4);
+  a('food','Royal Canin Gastrointestinal (cans)','ok');a('food','Royal Canin Renal pouches','ok');a('food','Royal Canin Gastrointestinal pouches','ok');a('food','Royal Canin Urinary pouches','ok');
+  return m})()}];
+let rndDrafts=[];
+const pendGet=()=>{try{return JSON.parse(localStorage.getItem('pendRounds')||'[]')}catch(_){return[]}};
+const pendSet=a=>{try{a.length?localStorage.setItem('pendRounds',JSON.stringify(a)):localStorage.removeItem('pendRounds')}catch(_){}};
 async function loadRndHist(){
-  const {data,error}=await sb.from('count_rounds').select('id,kind,title,done_at,by_email,stats').order('done_at',{ascending:false}).limit(60);
-  rndHistErr=!!error;rndHist=error?[]:data||[];
+  const {data,error}=await sb.from('count_rounds').select('id,kind,title,done_at,started_at,by_email,stats,status,marks').order('done_at',{ascending:false}).limit(80);
+  rndHistErr=!!error;const all=error?[]:data||[];
+  if(!error){
+    let p=pendGet();for(const r of p.slice()){const {error:e}=await sb.from('count_rounds').insert(r);if(!e){p=p.filter(x=>x!==r);all.unshift(r)}}pendSet(p);
+    if(isAdmin)for(const r of RECOVER){if(all.some(x=>x.started_at&&new Date(x.started_at).getTime()===new Date(r.started_at).getTime()))continue;
+      const rec={...r,status:'draft',done_at:r.started_at,rows:[],stats:{}};const {data:d,error:e}=await sb.from('count_rounds').insert(rec).select('id').single();if(!e)all.unshift({...rec,id:d&&d.id})}
+  }
+  rndHist=all.filter(x=>x.status!=='draft');rndDrafts=all.filter(x=>x.status==='draft');
   if(view==='count'&&!rnd)renderRndBox();
 }
 const _renderCountBase=renderCount;
@@ -46,6 +65,8 @@ function renderRndBox(){
   $('rndBox').innerHTML=`<div class="card rbox">
     <div class="rb-h"><div><b style="font-size:17px">${esc(t('Начать инвентаризацию'))}</b><div class="muted small">${esc(t('Обход по списку: отметьте ✓ или ↓, количество — по желанию'))}</div></div></div>
     <div class="rb-btns">${ROUNDS.map(L=>`<button class="rb-go" data-rgo="${L.id}"><b>${esc(t(L.t))}</b><span class="muted small">${esc(t('{n} позиций',{n:L.secs.reduce((a,S)=>a+S.rows.length,0)}))}${(()=>{const h=hist.find(x=>x.kind===L.id);return h?' · '+esc(t('последний'))+' '+fmtD(String(h.done_at).slice(0,10)):''})()}</span></button>`).join('')}</div>
+    ${rndDrafts.length?`<div class="rb-dr">${rndDrafts.map(d=>{const L=ROUNDS.find(x=>x.id===d.kind),tot=L?L.secs.reduce((a,S)=>a+S.rows.length,0):0,n=Object.values(d.marks||{}).filter(f=>f.m||(f.v!=null&&f.v!=='')).length;
+      return `<div class="rb-hr"><span style="flex:1 1 220px"><b>${esc(t('Не завершён'))}: ${esc(t(d.title||''))}</b><span class="muted small"> · ${esc(t('начат'))} ${esc(fmtD(String(d.started_at||d.done_at).slice(0,10)))} · ${esc(t('Отмечено {a} из {b}',{a:n,b:tot}))}${d.by_email?' · '+esc(d.by_email):''}</span></span><button class="p" data-rres="${esc(d.id)}">${esc(t('Продолжить'))}</button></div>`}).join('')}</div>`:''}
     ${miss.length?`<div class="rb-miss"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px">${esc(t('В списках {n} позиций, которых нет на складе',{n:miss.length}))}</span><button class="s" data-rmiss>${esc(t(rndMissOpen?'Скрыть':'Посмотреть и добавить'))}</button></div>
       ${rndMissOpen?`<div class="rb-ml">${miss.map(r=>`<label><input type="checkbox" checked data-mi="${esc(r.en)}"> <span dir="auto">${esc(r.he)}</span> <span class="muted">· ${esc(r.en)} · ${esc(t(r.grp))}</span></label>`).join('')}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="p" data-raddm>${esc(t('Добавить в склад с остатком 0'))}</button></div>`:''}</div>`:''}
@@ -56,6 +77,8 @@ function renderRndBox(){
 $('rndBox').onclick=async e=>{
   const g=e.target.closest('[data-rgo]');
   if(g){rnd={kind:g.dataset.rgo,started:new Date().toISOString(),marks:{}};saveRnd();renderCount();window.scrollTo(0,0);return}
+  const rs=e.target.closest('[data-rres]');
+  if(rs){const d=rndDrafts.find(x=>x.id===rs.dataset.rres);if(!d)return;rnd={kind:d.kind,started:d.started_at||d.done_at,marks:d.marks||{},draftId:d.id};saveRnd();renderCount();window.scrollTo(0,0);return}
   if(e.target.closest('[data-rmiss]')){rndMissOpen=!rndMissOpen;renderRndBox();return}
   const p=e.target.closest('[data-rpr]');if(p){printRound(p.dataset.rpr);return}
   if(e.target.closest('[data-raddm]')){
@@ -88,10 +111,10 @@ function renderRound(){
       <input data-rv type="number" min="0" step="any" inputmode="decimal" value="${esc(f.v??'')}" placeholder="—" aria-label="${esc(t('Количество'))}">
       <span class="muted small" style="min-width:34px">${esc(inf.unit)}</span>
     </div>`}).join('')}</div>`).join('');
-  $('rndView').innerHTML=`<div class="rhead"><div><b style="font-size:18px">${esc(t(L.t))}</b><div class="muted small">${esc(t('Начат'))} ${fmtD(rnd.started.slice(0,10))} ${new Date(rnd.started).toTimeString().slice(0,5)}</div></div><button class="s" data-rcancel>${esc(t('Отменить обход'))}</button></div>
+  $('rndView').innerHTML=`<div class="rhead"><div><b style="font-size:18px">${esc(t(L.t))}</b><div class="muted small">${esc(t('Начат'))} ${fmtD(rnd.started.slice(0,10))} ${new Date(rnd.started).toTimeString().slice(0,5)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="s" data-rcancel>${esc(t(rnd.draftId?'Выйти без сохранения':'Отменить обход'))}</button></div></div>
     <div><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
     <div class="rlist">${html}</div>
-    <div class="sticky"><span class="muted" id="rSum" style="flex:1 1 200px">${esc(low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке'))}</span><button class="p" data-rsave>${esc(t('Завершить и сохранить'))}</button></div>`;
+    <div class="sticky"><span class="muted" id="rSum" style="flex:1 1 200px">${esc(low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке'))}</span><div class="rbtns"><button data-rdraft>${esc(t('Доделать позже'))}</button><button class="p" data-rsave>${esc(t('Завершить'))}</button></div></div>`;
 }
 function rndUpd(){
   const L=curList();let total=0,done=0,low=0;
@@ -100,7 +123,8 @@ function rndUpd(){
   $('rSum').textContent=low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке');
 }
 $('rndView').addEventListener('click',async e=>{
-  if(e.target.closest('[data-rcancel]')){if(!confirm(t('Отменить обход? Отметки не сохранятся.')))return;rnd=null;saveRnd();renderCount();return}
+  if(e.target.closest('[data-rcancel]')){if(!confirm(t(rnd.draftId?'Выйти? Изменения после последнего сохранения пропадут.':'Отменить обход? Отметки не сохранятся.')))return;rnd=null;saveRnd();renderCount();return}
+  if(e.target.closest('[data-rdraft]')){saveDraft(e.target.closest('[data-rdraft]'));return}
   if(e.target.closest('[data-rsave]')){finishRound(e.target.closest('[data-rsave]'));return}
   const b=e.target.closest('[data-rm]');if(!b)return;
   const row=b.closest('[data-rk]'),k=row.dataset.rk,f=rnd.marks[k]||{};
@@ -109,6 +133,14 @@ $('rndView').addEventListener('click',async e=>{
   row.querySelectorAll('[data-rm]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.rm===f.m));rndUpd();
 });
 $('rndView').addEventListener('input',e=>{if(!e.target.hasAttribute('data-rv'))return;const k=e.target.closest('[data-rk]').dataset.rk;const f=rnd.marks[k]||{};f.v=e.target.value;rnd.marks[k]=f;saveRnd();rndUpd()});
+async function saveDraft(btn){
+  const L=curList();btn.disabled=true;
+  const rec={kind:L.id,title:L.t,status:'draft',started_at:rnd.started,done_at:new Date().toISOString(),by_email:me,marks:rnd.marks,rows:[],stats:{}};
+  const q=rnd.draftId?sb.from('count_rounds').update(rec).eq('id',rnd.draftId):sb.from('count_rounds').insert(rec).select('id').single();
+  const {error}=await q;
+  if(error){btn.disabled=false;toast(t('Не удалось сохранить на сервере — нужно обновить базу. Отметки остаются на этом телефоне.'),{err:true});return}
+  rnd=null;saveRnd();rndHist=null;toast(t('Сохранено. Продолжить можно в любой момент — кнопка «Продолжить».'));renderCount();window.scrollTo(0,0);
+}
 async function finishRound(btn){
   const L=curList();const rows=[];let ok=0,low=0,cnt=0;const ch=[],ord=[];
   L.secs.forEach(S=>S.rows.forEach(r=>{
@@ -122,15 +154,16 @@ async function finishRound(btn){
   if(!marked){toast(t('Ничего не отмечено'));return}
   if(marked<rows.length&&!confirm(t('Отмечено {a} из {b}. Завершить обход?',{a:marked,b:rows.length})))return;
   btn.disabled=true;
-  const rec={kind:L.id,title:L.t,done_at:new Date().toISOString(),by_email:me,rows,stats:{ok,low,cnt,total:rows.length,changed:ch.length}};
+  const rec={kind:L.id,title:L.t,status:'done',started_at:rnd.started,done_at:new Date().toISOString(),by_email:me,rows,marks:{},stats:{ok,low,cnt,total:rows.length,changed:ch.length}};
   try{
     for(const c of ch)await move(c.id,c.delta,'count','',t('Инвентаризация')+': '+t(L.t));
     if(hasV2)for(const it of ord){try{await setField(it.id,{order_qty:suggest(it)})}catch(_){}}
     if(hasV2)await sb.from('movements').insert({kind:'count',item_name:'',note:t(L.t)+' · ✓ '+ok+' · ↓ '+low+(ch.length?' · '+t('{n} расхождений',{n:ch.length}):''),by_email:me,delta:0});
-    const {data,error}=await sb.from('count_rounds').insert(rec).select('id').single();
+    const {data,error}=rnd.draftId?await sb.from('count_rounds').update(rec).eq('id',rnd.draftId).then(r=>({...r,data:{id:rnd.draftId}})):await sb.from('count_rounds').insert(rec).select('id').single();
+    if(error)pendSet([...pendGet(),rec]);
     rndDone={...rec,id:data&&data.id};
     rnd=null;saveRnd();rndHist=null;
-    toast(error?t('Обход завершён, но история не сохранилась — нужно обновить базу'):t('Обход сохранён'),{err:!!error,acts:[{label:t('PDF / печать'),fn:()=>printRound(null,rndDone)}]});
+    toast(error?t('Обход завершён. В историю он попадёт сам, как только база будет обновлена'):t('Обход сохранён'),{err:!!error,acts:[{label:t('PDF / печать'),fn:()=>printRound(null,rndDone)}]});
     await loadAll();
   }catch(e){fail('Не удалось сохранить',e);btn.disabled=false}
 }
