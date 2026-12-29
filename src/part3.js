@@ -329,12 +329,29 @@ $('scanRes').onclick=async e=>{
   }catch(err){fail('Не удалось',err)}
   scanBusy=false;
 };
-function openPick(code){
-  $('pickCode').textContent=t('Штрихкод')+': '+code;$('pickQ').value='';$('pickDlg').hidden=false;$('pickDlg').dataset.code=code;
-  const draw=()=>{const q=norm($('pickQ').value);$('pickList').innerHTML=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort((a,b)=>nm(a).localeCompare(nm(b))).slice(0,60).map(it=>`<button class="opt" data-pid="${esc(it.id)}" style="width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:500;white-space:normal;text-align:start"><span>${esc(nm(it))}</span><span class="muted small">${qtyTxt(it,false)}${it.barcode?' · '+esc(t('есть код')):''}</span></button>`).join('')};
+function openPick(code,mode,opt){
+  mode=mode||'bind';const D=$('pickDlg');D.dataset.mode=mode;D.dataset.from=opt&&opt.from||'';D.dataset.sup=opt&&opt.sup||'';
+  $('pickT').textContent=t(mode==='rep'?'Заменить позицию в заказе':mode==='add'?'Добавить позицию в заказ':'Привязать штрихкод к позиции');
+  const from=opt&&opt.from&&items[opt.from];
+  $('pickCode').textContent=mode==='bind'?t('Штрихкод')+': '+code:mode==='rep'?t('Вместо')+': '+nm(from)+' · '+fmtN(suggest(from))+' '+PK():(opt&&opt.sup?t('Поставщик')+': '+opt.sup:'');
+  $('pickQ').value=mode==='rep'&&from?(String(nm(from)).match(/[\p{L}]{3,}/u)||[''])[0]:'';D.hidden=false;D.dataset.code=code||'';
+  const draw=()=>{const q=norm($('pickQ').value);$('pickList').innerHTML=Object.values(items).filter(it=>it.id!==D.dataset.from).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort((a,b)=>nm(a).localeCompare(nm(b))).slice(0,60).map(it=>`<button class="opt" data-pid="${esc(it.id)}" style="width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:500;white-space:normal;text-align:start"><span>${esc(nm(it))}</span><span class="muted small">${qtyTxt(it,false)}${it.barcode?' · '+esc(t('есть код')):''}</span></button>`).join('')};
   $('pickQ').oninput=draw;draw();$('pickQ').focus();
 }
 $('pickList').onclick=async e=>{const b=e.target.closest('[data-pid]');if(!b)return;const code=$('pickDlg').dataset.code;
+  const mode=$('pickDlg').dataset.mode||'bind';
+  if(mode!=='bind'){
+    const to=items[b.dataset.pid],from=items[$('pickDlg').dataset.from],sup=$('pickDlg').dataset.sup;if(!to)return;
+    const prevTo={order_qty:to.order_qty,supplier:to.supplier||''},prevFrom=from?{order_qty:from.order_qty}:null;
+    try{
+      const q=mode==='rep'&&from?suggest(from):(to.order_qty>0?to.order_qty+1:suggest(to));
+      const supTo=to.supplier||(mode==='rep'&&from?from.supplier:sup)||'';
+      await setField(to.id,{order_qty:q,...(supTo!==(to.supplier||'')?{supplier:supTo}:{})});
+      if(mode==='rep'&&from)await setField(from.id,{order_qty:0});
+      $('pickDlg').hidden=true;renderOrder();buildNav();
+      toast(mode==='rep'?t('Заменено')+': '+nm(from)+' → '+nm(to):t('Добавлено в заказ')+': '+nm(to),{acts:[{label:t('Отменить'),fn:async()=>{await setField(to.id,prevTo);if(prevFrom)await setField(from.id,prevFrom);renderOrder();buildNav()}}]});
+    }catch(err){fail('Не удалось',err)}
+    return}
   try{await setField(b.dataset.pid,{barcode:code});$('pickDlg').hidden=true;toast(t('Штрихкод привязан')+': '+nm(items[b.dataset.pid]));sc={n:1,pk:false,fact:''};showScanRes(b.dataset.pid)}catch(err){fail('Не удалось',err)}};
 $('pickClose').onclick=()=>{$('pickDlg').hidden=true};
 
@@ -418,7 +435,7 @@ function renderOrder(){
   const list=orderList();
   const total=list.reduce((s,it)=>s+(it.buy_price||0)*suggest(it),0);
   $('ordTotal').textContent=t('Весь заказ')+': '+(total?fmtS(total):'—');
-  if(!list.length){$('orderBody').innerHTML=`<div class="card empty">${esc(t('Нечего заказывать: всё выше минимума. Минимальный остаток задаётся в карточке позиции.'))}</div>`;return}
+  if(!list.length){$('orderBody').innerHTML=`<div class="card empty">${esc(t('Нечего заказывать: всё выше минимума. Минимальный остаток задаётся в карточке позиции.'))}${hasV2?`<div style="margin-top:12px"><button class="p" data-os="add">+ ${esc(t('Добавить позицию'))}</button></div>`:''}</div>`;return}
   const by={};list.forEach(it=>{const k=it.supplier||'';(by[k]=by[k]||[]).push(it)});
   $('orderBody').innerHTML=Object.keys(by).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b)).map(sup=>{
     const rows=by[sup].sort((a,b)=>nm(a).localeCompare(nm(b)));
@@ -429,6 +446,7 @@ function renderOrder(){
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${!sup&&hasV2?`<span class="supall"><input list="supList" data-osall placeholder="${esc(t('Поставщик для всех'))}" aria-label="${esc(t('Поставщик для всех'))}"><button class="s" data-os="all">${esc(t('Указать всем'))}</button></span>`:''}
           <span class="icobtns">
+            ${hasV2?`<button class="ico" data-os="add" title="${esc(t('Добавить позицию'))}" aria-label="${esc(t('Добавить позицию'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`:''}
             <button class="ico" data-os="copy" title="${esc(t('Копировать'))}" aria-label="${esc(t('Копировать'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
             <button class="ico" data-os="dl" title="${esc(t('Скачать (Excel)'))}" aria-label="${esc(t('Скачать (Excel)'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
             <button class="ico" data-os="print" title="${esc(t('Печать'))}" aria-label="${esc(t('Печать'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button>
@@ -440,7 +458,7 @@ function renderOrder(){
         <td class="c-st"><span class="step"><button data-oq="-1" aria-label="${esc(t('Меньше'))}">−</button><span class="v">${fmtN(suggest(it))}</span><button data-oq="1" aria-label="${esc(t('Больше'))}">+</button></span></td>
         <td class="n c-pr">${it.buy_price!=null?'₪ '+fmtM(it.buy_price):'—'}</td>
         <td class="n c-sum">${it.buy_price!=null?fmtS(it.buy_price*suggest(it)):'—'}</td>
-        <td class="n"><button class="s" data-oq="x" aria-label="${esc(t('Убрать из заказа'))}" title="${esc(t('Убрать из заказа'))}">✕</button></td></tr>`).join('')}
+        <td class="n" style="white-space:nowrap">${hasV2?`<button class="s" data-orep="${esc(it.id)}" title="${esc(t('Заменить на другую позицию'))}" aria-label="${esc(t('Заменить на другую позицию'))}">⇄</button>`:''}<button class="s" data-oq="x" aria-label="${esc(t('Убрать из заказа'))}" title="${esc(t('Убрать из заказа'))}">✕</button></td></tr>`).join('')}
       </tbody><tfoot><tr><td>${esc(t('Итого'))} · ${rows.length}</td><td></td><td></td><td></td><td class="n">${sum?fmtS(sum):'—'}</td><td></td></tr></tfoot></table></div>
       <p class="muted small" style="margin:12px 18px 6px">${esc(t('Сообщение поставщику'))}</p>
       <div class="msg" dir="${msgLang==='he'?'rtl':'ltr'}">${esc(msgText(sup,rows))}</div>
@@ -481,6 +499,8 @@ const ordT={};
 $('orderBody').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   const tr=b.closest('tr'),card=b.closest('[data-sup]');
+  if(b.dataset.orep){openPick('','rep',{from:b.dataset.orep});return}
+  if(b.dataset.os==='add'){openPick('','add',{sup:card?card.dataset.sup:''});return}
   if(b.dataset.os==='all'){const v=card.querySelector('[data-osall]').value.trim();if(!v){card.querySelector('[data-osall]').focus();return}
     setSupplier([...card.querySelectorAll('tr[data-oid]')].map(r=>r.dataset.oid),v);return}
   if(b.dataset.oq){
