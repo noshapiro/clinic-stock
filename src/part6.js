@@ -98,23 +98,31 @@ $('rndBox').onclick=async e=>{
   }
 };
 /* ---- сам обход ---- */
-function rowInfo(L,S,r){
-  const m=rndMatch[rKey(L,S,r)]||[];
-  if(!m.length)return {txt:t(r.ns?'общая строка':'нет на складе'),cls:r.ns?'muted':'amb',unit:t('шт'),one:null};
-  if(m.length===1&&!r.ns){const it=m[0];return {txt:t('в системе')+' '+qtyTxt(it,false),cls:'muted',unit:it.per_pack>1?PK():uL(it.unit),one:it}}
-  return {txt:t('в системе: {n} поз.',{n:m.length})+' · '+m.slice(0,3).map(nm).join(', ')+(m.length>3?'…':''),cls:'muted',unit:'',one:null};
+/* единица счёта в строке обхода: упаковки (pk) или штуки (ампулы, таблетки…) */
+function rowInfo(L,S,r,f){
+  f=f||{};const m=rndMatch[rKey(L,S,r)]||[];
+  const one=m.length===1&&!r.ns?m[0]:null;
+  const piece=one?uL(one.unit):t('шт');
+  const pk=f.pk!=null?!!f.pk:!!(one&&one.per_pack>1);
+  const unit=pk?PK():piece;
+  const base={one,pk,unit,alt:pk?piece:PK()};
+  if(!m.length)return {...base,txt:t(r.ns?'общая строка':'нет на складе'),cls:r.ns?'muted':'amb'};
+  if(one)return {...base,txt:t('в системе')+' '+qtyTxt(one,false),cls:'muted'};
+  return {...base,txt:t('в системе: {n} поз.',{n:m.length})+' · '+m.slice(0,3).map(nm).join(', ')+(m.length>3?'…':''),cls:'muted'};
 }
+/* сколько штук на складе получится из введённого: null — нельзя пересчитать однозначно */
+function rowPieces(inf,v){const it=inf.one;if(!it||v==null)return null;if(!inf.pk)return v;return it.per_pack>1?v*it.per_pack:null}
 function renderRound(){
   const L=curList();if(!L){rnd=null;saveRnd();renderCount();return}
   let total=0,done=0,low=0;
   const html=L.secs.map(S=>`<div class="rsec"><h3>${esc(t(S.t))} <span class="cnt">${S.rows.length}</span></h3>${S.rows.map(r=>{
-    total++;const k=rKey(L,S,r),f=rnd.marks[k]||{},inf=rowInfo(L,S,r);if(f.m||f.v)done++;if(f.m==='low')low++;
+    total++;const k=rKey(L,S,r),f=rnd.marks[k]||{},inf=rowInfo(L,S,r,f);if(f.m||f.v)done++;if(f.m==='low')low++;
     return `<div class="crow ${f.m==='low'?'mlow':f.m==='ok'?'same':''}" data-rk="${esc(k)}">
       <div class="nm"><b dir="auto" style="display:block;text-align:${lang==='he'?'right':'left'}">${esc(r.he)}</b><span class="small ${inf.cls==='amb'?'amb':'muted'}">${esc(lang==='he'?'':r.ru+' · ')}${esc(inf.txt)}</span></div>
       <div class="nmen" dir="ltr">${esc(r.en)}</div>
       <div class="mk"><button type="button" class="mk-ok" data-rm="ok" aria-pressed="${f.m==='ok'}" aria-label="${esc(t('Есть достаточно'))}">✓</button><button type="button" class="mk-low" data-rm="low" aria-pressed="${f.m==='low'}" aria-label="${esc(t('Заканчивается'))}">↓</button></div>
       <input data-rv type="number" min="0" step="any" inputmode="decimal" value="${esc(f.v??'')}" placeholder="—" aria-label="${esc(t('Количество'))}">
-      <span class="muted small" style="min-width:34px">${esc(inf.unit)}</span>
+      <button type="button" class="unit" data-ru title="${esc(t('Нажмите, чтобы считать в: {u}',{u:inf.alt}))}">${esc(inf.unit)} ⇄</button>
     </div>`}).join('')}</div>`).join('');
   $('rndView').innerHTML=`<div class="rhead"><div><b style="font-size:18px">${esc(t(L.t))}</b><div class="muted small">${esc(t('Начат'))} ${fmtD(rnd.started.slice(0,10))} ${new Date(rnd.started).toTimeString().slice(0,5)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="s" data-rcancel>${esc(t(rnd.draftId?'Выйти без сохранения':'Отменить обход'))}</button></div></div>
     <div><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
@@ -131,6 +139,9 @@ $('rndView').addEventListener('click',async e=>{
   if(e.target.closest('[data-rcancel]')){if(!confirm(t(rnd.draftId?'Выйти? Изменения после последнего сохранения пропадут.':'Отменить обход? Отметки не сохранятся.')))return;rnd=null;saveRnd();renderCount();return}
   if(e.target.closest('[data-rdraft]')){saveDraft(e.target.closest('[data-rdraft]'));return}
   if(e.target.closest('[data-rsave]')){finishRound(e.target.closest('[data-rsave]'));return}
+  const u=e.target.closest('[data-ru]');
+  if(u){const k=u.closest('[data-rk]').dataset.rk,f=rnd.marks[k]||{},[lid,sid,...en]=k.split('|');const L=curList(),S=L.secs.find(x=>x.id===sid),r=S.rows.find(x=>x.en===en.join('|'));
+    f.pk=!rowInfo(L,S,r,f).pk;rnd.marks[k]=f;saveRnd();u.textContent=rowInfo(L,S,r,f).unit+' ⇄';u.title=t('Нажмите, чтобы считать в: {u}',{u:rowInfo(L,S,r,f).alt});return}
   const b=e.target.closest('[data-rm]');if(!b)return;
   const row=b.closest('[data-rk]'),k=row.dataset.rk,f=rnd.marks[k]||{};
   f.m=f.m===b.dataset.rm?'':b.dataset.rm;rnd.marks[k]=f;saveRnd();
@@ -149,10 +160,10 @@ async function saveDraft(btn){
 async function finishRound(btn){
   const L=curList();const rows=[];let ok=0,low=0,cnt=0;const ch=[],ord=[];
   L.secs.forEach(S=>S.rows.forEach(r=>{
-    const k=rKey(L,S,r),f=rnd.marks[k]||{},inf=rowInfo(L,S,r),v=f.v===''||f.v==null?null:num(f.v);
+    const k=rKey(L,S,r),f=rnd.marks[k]||{},inf=rowInfo(L,S,r,f),v=f.v===''||f.v==null?null:num(f.v);
     if(f.m==='ok')ok++;if(f.m==='low')low++;if(v!=null)cnt++;
     rows.push({s:S.t,he:r.he,en:r.en,ru:r.ru,m:f.m||'',v,u:inf.unit,ids:(rndMatch[k]||[]).map(it=>it.id)});
-    if(inf.one&&v!=null){const it=inf.one,q=it.per_pack>1?v*it.per_pack:v,d=r2(q-it.qty);if(d)ch.push({id:it.id,delta:d})}
+    const q=rowPieces(inf,v);if(q!=null){const d=r2(q-inf.one.qty);if(d)ch.push({id:inf.one.id,delta:d})}
     if(inf.one&&f.m==='low')ord.push(inf.one);
   }));
   const marked=rows.filter(x=>x.m||x.v!=null).length;
