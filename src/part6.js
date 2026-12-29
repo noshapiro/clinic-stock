@@ -112,6 +112,7 @@ function rowInfo(L,S,r,f){
 }
 /* сколько штук на складе получится из введённого: null — нельзя пересчитать однозначно */
 function rowPieces(inf,v){const it=inf.one;if(!it||v==null)return null;if(!inf.pk)return v;return it.per_pack>1?v*it.per_pack:null}
+const rndHide=()=>{try{return localStorage.getItem('rndHide')==='1'}catch(_){return false}};
 function renderRound(){
   const L=curList();if(!L){rnd=null;saveRnd();renderCount();return}
   let total=0,done=0,low=0;
@@ -124,8 +125,9 @@ function renderRound(){
       <input data-rv type="number" min="0" step="any" inputmode="decimal" value="${esc(f.v??'')}" placeholder="—" aria-label="${esc(t('Количество'))}">
       <button type="button" class="unit" data-ru title="${esc(t('Нажмите, чтобы считать в: {u}',{u:inf.alt}))}">${esc(inf.unit)} ⇄</button>
     </div>`}).join('')}</div>`).join('');
+  $('rndView').classList.toggle('hidedone',rndHide());
   $('rndView').innerHTML=`<div class="rhead"><div><b style="font-size:18px">${esc(t(L.t))}</b><div class="muted small">${esc(t('Начат'))} ${fmtD(rnd.started.slice(0,10))} ${new Date(rnd.started).toTimeString().slice(0,5)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="s" data-rcancel>${esc(t(rnd.draftId?'Выйти без сохранения':'Отменить обход'))}</button></div></div>
-    <div><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
+    <div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><button type="button" class="pill" data-rhide aria-pressed="${rndHide()}">${esc(t('Скрыть отмеченные'))}</button></div><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
     <div class="rlist">${html}</div>
     <div class="sticky"><span class="muted" id="rSum" style="flex:1 1 200px">${esc(low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке'))}</span><div class="rbtns"><button data-rdraft class="rdraft"><b>${esc(t('Сохранить'))}</b><span>${esc(t('Продолжить позже'))}</span></button><button class="p" data-rsave>${esc(t('Завершить'))}</button></div></div>`;
 }
@@ -142,10 +144,13 @@ $('rndView').addEventListener('click',async e=>{
   const u=e.target.closest('[data-ru]');
   if(u){const k=u.closest('[data-rk]').dataset.rk,f=rnd.marks[k]||{},[lid,sid,...en]=k.split('|');const L=curList(),S=L.secs.find(x=>x.id===sid),r=S.rows.find(x=>x.en===en.join('|'));
     f.pk=!rowInfo(L,S,r,f).pk;rnd.marks[k]=f;saveRnd();u.textContent=rowInfo(L,S,r,f).unit+' ⇄';u.title=t('Нажмите, чтобы считать в: {u}',{u:rowInfo(L,S,r,f).alt});return}
+  const hb=e.target.closest('[data-rhide]');
+  if(hb){const on=!rndHide();try{localStorage.setItem('rndHide',on?'1':'0')}catch(_){}hb.setAttribute('aria-pressed',on);$('rndView').classList.toggle('hidedone',on);return}
   const b=e.target.closest('[data-rm]');if(!b)return;
   const row=b.closest('[data-rk]'),k=row.dataset.rk,f=rnd.marks[k]||{};
+  row.classList.add('keep');setTimeout(()=>row.classList.remove('keep'),900);
   f.m=f.m===b.dataset.rm?'':b.dataset.rm;rnd.marks[k]=f;saveRnd();
-  row.className='crow '+(f.m==='low'?'mlow':f.m==='ok'?'same':'');
+  row.className='crow keep '+(f.m==='low'?'mlow':f.m==='ok'?'same':'');
   row.querySelectorAll('[data-rm]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.rm===f.m));rndUpd();
 });
 $('rndView').addEventListener('input',e=>{if(!e.target.hasAttribute('data-rv'))return;const k=e.target.closest('[data-rk]').dataset.rk;const f=rnd.marks[k]||{};f.v=e.target.value;rnd.marks[k]=f;saveRnd();rndUpd()});
