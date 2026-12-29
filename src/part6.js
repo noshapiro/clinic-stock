@@ -127,7 +127,7 @@ function renderRound(){
     </div>`}).join('')}</div>`).join('');
   $('rndView').classList.toggle('hidedone',rndHide());
   $('rndView').innerHTML=`<div class="rhead"><div><b style="font-size:18px">${esc(t(L.t))}</b><div class="muted small">${esc(t('Начат'))} ${fmtD(rnd.started.slice(0,10))} ${new Date(rnd.started).toTimeString().slice(0,5)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="s" data-rcancel>${esc(t(rnd.draftId?'Выйти без сохранения':'Отменить обход'))}</button></div></div>
-    <div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><button type="button" class="pill" data-rhide aria-pressed="${rndHide()}">${esc(t('Скрыть отмеченные'))}</button></div><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
+    <div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><button type="button" class="pill" data-rhide aria-pressed="${rndHide()}">${esc(t(rndHide()?'Показать отмеченные':'Скрыть отмеченные'))}</button></div><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
     <div class="rlist">${html}</div>
     <div class="sticky"><span class="muted" id="rSum" style="flex:1 1 200px">${esc(low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке'))}</span><div class="rbtns"><button data-rdraft class="rdraft"><b>${esc(t('Сохранить'))}</b><span>${esc(t('Продолжить позже'))}</span></button><button class="p" data-rsave>${esc(t('Завершить'))}</button></div></div>`;
 }
@@ -145,7 +145,7 @@ $('rndView').addEventListener('click',async e=>{
   if(u){const k=u.closest('[data-rk]').dataset.rk,f=rnd.marks[k]||{},[lid,sid,...en]=k.split('|');const L=curList(),S=L.secs.find(x=>x.id===sid),r=S.rows.find(x=>x.en===en.join('|'));
     f.pk=!rowInfo(L,S,r,f).pk;rnd.marks[k]=f;saveRnd();u.textContent=rowInfo(L,S,r,f).unit+' ⇄';u.title=t('Нажмите, чтобы считать в: {u}',{u:rowInfo(L,S,r,f).alt});return}
   const hb=e.target.closest('[data-rhide]');
-  if(hb){const on=!rndHide();try{localStorage.setItem('rndHide',on?'1':'0')}catch(_){}hb.setAttribute('aria-pressed',on);$('rndView').classList.toggle('hidedone',on);return}
+  if(hb){const on=!rndHide();try{localStorage.setItem('rndHide',on?'1':'0')}catch(_){}hb.setAttribute('aria-pressed',on);hb.textContent=t(on?'Показать отмеченные':'Скрыть отмеченные');$('rndView').classList.toggle('hidedone',on);return}
   const b=e.target.closest('[data-rm]');if(!b)return;
   const row=b.closest('[data-rk]'),k=row.dataset.rk,f=rnd.marks[k]||{};
   row.classList.add('keep');setTimeout(()=>row.classList.remove('keep'),900);
