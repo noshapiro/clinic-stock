@@ -96,7 +96,7 @@ async function loadAll(){
 /* Поставщики: разные написания одного поставщика сводятся к одному имени.
    Корма: Royal Canin → Royal Canin, Hill's → ВетМаркет. */
 const VETMARKET='וטמרקט בע"מ';
-const SUP_CANON=[[VETMARKET,/וטמרקט|vet\s*-?\s*market|ветмаркет|^hill['’]?s$/i]];
+const SUP_CANON=[[VETMARKET,/וטמרקט|vet\s*-?\s*market|ветмаркет|^hill['’]?s$/i],['אי.אל. מדי-מרקט בע"מ',/מדי\s*-?\s*מרקט|די\s*-\s*מרקט|medi\s*-?\s*market|меди\s*-?\s*маркет/i]];
 const canonSup=s=>{s=String(s||'').trim();if(!s)return'';const c=SUP_CANON.find(([n,re])=>n!==s&&re.test(s));return c?c[0]:s};
 const FOOD_SUP={'Royal Canin':'Royal Canin',"Hill's":VETMARKET};
 async function normSuppliers(){

@@ -425,12 +425,14 @@ function renderOrder(){
     const s=suppliers[sup]||{},sum=rows.reduce((x,it)=>x+(it.buy_price||0)*suggest(it),0);
     const chan=s.channel==='email'?t('Заказ по почте'):s.channel==='other'?t('Другой способ'):t('Заказ по WhatsApp');
     return `<section class="card" data-sup="${esc(sup)}">
-      <div class="hd"><div><h2>${esc(sup||t('Без поставщика'))}</h2><div class="muted small">${sup?esc(chan)+(s.contact?' · <span class="ltr">'+esc(s.contact)+'</span>':' · '+esc(t('контакт не указан'))):esc(t('Укажите поставщика в карточке позиции'))}</div></div>
+      <div class="hd"><div><h2>${esc(sup||t('Без поставщика'))}</h2><div class="muted small">${sup?esc(t('{n} позиций',{n:rows.length})):esc(t('Выберите поставщика в строке или «Указать всем»'))}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${sup&&hasV2?`<button class="s" data-os="set">${esc(t('Настроить'))}</button>`:''}
           ${!sup&&hasV2?`<span class="supall"><input list="supList" data-osall placeholder="${esc(t('Поставщик для всех'))}" aria-label="${esc(t('Поставщик для всех'))}"><button class="s" data-os="all">${esc(t('Указать всем'))}</button></span>`:''}
-          <button class="p" data-os="send">${esc(s.channel==='email'?t('Отправить письмом'):t('Отправить в WhatsApp'))}</button>
-          <button data-os="copy">${esc(t('Копировать'))}</button>
+          <span class="icobtns">
+            <button class="ico" data-os="copy" title="${esc(t('Копировать'))}" aria-label="${esc(t('Копировать'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
+            <button class="ico" data-os="dl" title="${esc(t('Скачать (Excel)'))}" aria-label="${esc(t('Скачать (Excel)'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
+            <button class="ico" data-os="print" title="${esc(t('Печать'))}" aria-label="${esc(t('Печать'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button>
+          </span>
         </div></div>
       <div class="scroll"><table class="ord"><thead><tr><th style="width:38%">${esc(t('Позиция'))}</th><th>${esc(t('Сейчас / мин.'))}</th><th>${esc(t('Заказать'))}</th><th class="n">${esc(t('Цена'))}</th><th class="n">${esc(t('Сумма'))}</th><th></th></tr></thead><tbody>
       ${rows.map(it=>`<tr data-oid="${esc(it.id)}"><td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button>${hasV2?supSelect(it,'data-osup'):''}${it.ordered_at?` <span class="chip c-acc" style="font-size:11px">${esc(t('заказано'))} ${fmtDs(it.ordered_at.slice(0,10))}</span>`:''}</td>
@@ -493,12 +495,39 @@ $('orderBody').onclick=async e=>{
   const sup=card.dataset.sup,rows=orderList().filter(it=>(it.supplier||'')===sup),txt=msgText(sup,rows),s=suppliers[sup]||{};
   if(b.dataset.os==='set'){openSup(sup);return}
   if(b.dataset.os==='copy'){try{await navigator.clipboard.writeText(txt);toast(t('Скопировано'))}catch(_){toast(t('Не удалось скопировать'),{err:true})}await markOrdered(rows);return}
+  if(b.dataset.os==='dl'){try{await orderXlsx(sup,rows)}catch(err){fail('Не удалось',err);return}await markOrdered(rows);return}
+  if(b.dataset.os==='print'){orderPrint(sup,rows);await markOrdered(rows);return}
   if(b.dataset.os==='send'){
     if(s.channel==='email'){location.href='mailto:'+encodeURIComponent(s.contact||'')+'?subject='+encodeURIComponent(msgLang==='he'?'הזמנה':'Заказ')+'&body='+encodeURIComponent(txt)}
     else{const ph=String(s.contact||'').replace(/\D/g,'').replace(/^0/,'972');window.open('https://wa.me/'+(ph||'')+'?text='+encodeURIComponent(txt),'_blank')}
     await markOrdered(rows);
   }
 };
+function orderRows(rows){return rows.map((it,i)=>({n:i+1,he:heOf(it)||it.name,en:enOf(it),q:suggest(it),pr:it.buy_price,sum:it.buy_price!=null?it.buy_price*suggest(it):null}))}
+async function orderXlsx(sup,rows){
+  await loadScript(XLSX_SRC);
+  const R=orderRows(rows),d=new Date().toISOString().slice(0,10);
+  const aoa=[[t('Заказ'),sup||t('Без поставщика')],[t('Дата'),fmtD(d)],[],['#',t('Название (иврит)'),t('Название (English)'),t('Упаковок'),t('Цена, ₪'),t('Сумма, ₪')],...R.map(r=>[r.n,r.he,r.en,r.q,r.pr??'',r.sum??'']),[],['','','',t('Итого'),'',R.reduce((a,r)=>a+(r.sum||0),0)||'']];
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:5},{wch:40},{wch:36},{wch:10},{wch:10},{wch:12}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,t('Заказ'));
+  XLSX.writeFile(wb,(t('Заказ')+' '+(sup||t('Без поставщика'))+' '+d).replace(/[^\p{L}\p{N} ._-]/gu,'')+'.xlsx');
+}
+function orderPrint(sup,rows){
+  const w=window.open('','_blank');if(!w){toast(t('Разрешите всплывающие окна для печати'),{err:true});return}
+  const R=orderRows(rows),tot=R.reduce((a,r)=>a+(r.sum||0),0),d=new Date();
+  w.document.write(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(t('Заказ'))} ${esc(sup||'')} ${fmtD(d.toISOString().slice(0,10))}</title><style>
+  body{font:13px/1.4 -apple-system,Segoe UI,Arial,sans-serif;color:#1a1530;margin:24px}h1{font-size:20px;margin:0 0 4px}.m{color:#666;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px 8px;text-align:start}th{background:#f4f2f8}td.n{text-align:end;white-space:nowrap}tfoot td{font-weight:700;background:#f4f2f8}
+  @media print{body{margin:12mm}button{display:none}}button{font:600 14px sans-serif;padding:8px 16px;border-radius:10px;border:0;background:#6d28d9;color:#fff;margin-bottom:12px}</style></head><body>
+  <button onclick="print()">${esc(t('Печать'))}</button>
+  <h1>${esc(t('Заказ'))}: <span dir="auto">${esc(sup||t('Без поставщика'))}</span></h1>
+  <div class="m">${fmtD(d.toISOString().slice(0,10))} · ${esc(t('Склад клиники'))}</div>
+  <table><thead><tr><th>#</th><th>${esc(t('Название (иврит)'))}</th><th>${esc(t('Название (English)'))}</th><th>${esc(t('Упаковок'))}</th><th>${esc(t('Цена, ₪'))}</th><th>${esc(t('Сумма, ₪'))}</th></tr></thead>
+  <tbody>${R.map(r=>`<tr><td>${r.n}</td><td dir="auto">${esc(r.he)}</td><td dir="ltr">${esc(r.en)}</td><td class="n">${fmtN(r.q)}</td><td class="n">${r.pr!=null?fmtM(r.pr):''}</td><td class="n">${r.sum!=null?fmtM(r.sum):''}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td colspan="3">${esc(t('Итого'))} · ${R.length}</td><td></td><td></td><td class="n">${tot?fmtM(tot):''}</td></tr></tfoot></table>
+  <script>setTimeout(()=>print(),400)<\/script></body></html>`);
+  w.document.close();
+}
 async function markOrdered(rows){
   if(!hasV2)return;
   const now=new Date().toISOString();
