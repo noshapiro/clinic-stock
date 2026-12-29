@@ -501,7 +501,7 @@ $('jMore').onclick=async()=>{const min=jAll[jAll.length-1].id;const {data,error}
 let notDup=new Set();try{notDup=new Set(JSON.parse(localStorage.getItem('notdup')||'[]'))}catch(_){}
 const pairKey=(a,b)=>[a.id,b.id].sort().join('|');
 function findDupes(){
-  const list=Object.values(items);
+  const list=Object.values(items).filter(inStock);
   const idc=new Map(list.map(it=>[it.id,identity(it)]));
   const out=[];
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
@@ -510,11 +510,17 @@ function findDupes(){
     if((+a.per_pack||1)!==(+b.per_pack||1))continue;
     const A=idc.get(a.id),B=idc.get(b.id);
     if(!strengthEqual(A.strength,B.strength))continue;
-    const ha=foldName(a.name_he),hb=foldName(b.name_he);
-    const ea=foldName(a.name_en||a.name),eb=foldName(b.name_en||b.name);
-    if((ha&&ha===hb)||(ea.length>8&&lev(ea,eb)<=2)||sameId(A,B))out.push([a,b]);
+    if((A.strength||'')!==(B.strength||'')&&!strengthEqual(A.strength,B.strength))continue;
+    if(isDup(a,b))out.push([a,b]);
   }
   return out;
+}
+function closeTxt(x,y){if(!x||!y)return false;if(x===y)return true;if(Math.min(x.length,y.length)<10)return false;return lev(x,y)<=(Math.min(x.length,y.length)>=20?2:1)}
+function isDup(a,b){
+  const na=foldName(a.name),nb=foldName(b.name),ha=foldName(a.name_he),hb=foldName(b.name_he),ea=foldName(a.name_en),eb=foldName(b.name_en);
+  if(ha&&hb&&!closeTxt(ha,hb))return false;
+  if(ea&&eb&&!closeTxt(ea,eb))return false;
+  return closeTxt(na,nb)||(ha&&ha===hb&&(!ea||!eb||closeTxt(ea,eb)))||(ea&&ea===eb&&(!ha||!hb||closeTxt(ha,hb)));
 }
 function recOf(id){return receipts.filter(r=>(r.lines||[]).some(l=>l&&l.item_id===id))}
 let dupes=[];

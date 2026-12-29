@@ -82,6 +82,7 @@ async function loadAll(){
   suppliers={};if(hasV2&&!sp.error)(sp.data||[]).forEach(s=>suppliers[s.name]=s);
   lastCount=hasV2&&lc.data&&lc.data[0]?lc.data[0].at:null;
   $('v2note').hidden=hasV2||!isAdmin;
+  $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
   $('supList').innerHTML=[...new Set([...Object.keys(suppliers),...receipts.map(r=>r.supplier).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('');
   renderView();
   if(drawerId&&!$('drawerWrap').hidden)renderDrawer();
