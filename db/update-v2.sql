@@ -263,4 +263,13 @@ do $$ begin
   begin alter publication supabase_realtime add table public.suppliers; exception when duplicate_object then null; end;
 end $$;
 
+-- ---------- 12. Права для приложения (новые проекты Supabase не открывают таблицы сами) ----------
+grant select, insert, update, delete on public.batches, public.movements, public.suppliers to authenticated;
+do $$ begin
+  execute format('grant usage, select on sequence %s to authenticated', pg_get_serial_sequence('public.movements','id'));
+end $$;
+grant execute on function public.move_qty(uuid,numeric,text,text,text), public.trim_batches(uuid,numeric),
+                          public.revert_receipt(uuid), public.adjust_qty(uuid,numeric) to authenticated;
+notify pgrst, 'reload schema';
+
 select 'Готово: база обновлена до версии 2' as result;
