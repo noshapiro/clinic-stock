@@ -168,7 +168,7 @@ function renderDrawer(){
     ${rest>0&&hasV2?`<tr><td class="muted">${esc(t('без партии'))}</td><td>${it.expiry&&!bs.length?fmtD(it.expiry):'—'}</td><td class="n">${fmtN(rest)} ${esc(u)}</td></tr>`:''}
     ${!hasV2&&it.qty>0?`<tr><td>—</td><td>${fmtD(it.expiry)||'—'}</td><td class="n">${fmtN(it.qty)} ${esc(u)}</td></tr>`:''}
   </tbody></table>${bs.length>1?`<p class="muted small" style="margin:6px 0 0">${esc(t('Списание идёт сначала из партии с ближайшим сроком'))}</p>`:''}`:`<p class="muted">${esc(t('Нет на складе'))}</p>`}</div>
-  <div class="muted small">${esc(t('Штрихкод'))}: ${it.barcode?`<b class="ltr">${esc(it.barcode)}</b>`:'—'} ${hasV2?`<button class="s" data-dw="bind">${esc(t(it.barcode?'Изменить':'Привязать'))}</button>`:''} · ${esc(t('Поставщик'))}: ${esc(it.supplier||'—')}</div>
+  <div class="muted small">${esc(t('Штрихкод'))}: ${it.barcode?`<b class="ltr">${esc(it.barcode)}</b>`:'—'} ${hasV2?`<button class="s" data-dw="bind">${esc(t(it.barcode?'Изменить':'Привязать'))}</button>`:''} · ${esc(t('Поставщик'))}: ${hasV2?`<input class="supin" list="supList" data-dsup="${esc(it.id)}" value="${esc(it.supplier||'')}" placeholder="${esc(t('Указать поставщика'))}" aria-label="${esc(t('Поставщик'))}">`:esc(it.supplier||'—')}</div>
   <div><h3 style="font-size:16px;margin-bottom:6px">${esc(t('История'))}</h3>
   ${hasV2?(itemMoves.length?itemMoves.map(m=>{const k=KIND[m.kind]||KIND.adjust;const col=+m.delta>0?'var(--ok)':+m.delta<0?'var(--warn)':'var(--acc)';
     return `<div class="hrow"><span><b style="color:${col}" class="ltr">${m.kind==='price'?'₪':(+m.delta>0?'+':'')+fmtN(+m.delta)}</b> ${esc(m.kind==='price'?m.note:[t(k[0]).toLowerCase(),m.reason?t(m.reason).toLowerCase():'',m.note].filter(Boolean).join(' · '))} · ${esc(who(m.by_email))}</span><span class="muted" style="white-space:nowrap">${esc(timeTxt(m.at))}</span></div>`}).join(''):`<p class="muted">${esc(t('Пока пусто'))}</p>`):`<p class="muted">${esc(t('Журнал заработает после обновления базы'))}</p>`}
@@ -428,11 +428,12 @@ function renderOrder(){
       <div class="hd"><div><h2>${esc(sup||t('Без поставщика'))}</h2><div class="muted small">${sup?esc(chan)+(s.contact?' · <span class="ltr">'+esc(s.contact)+'</span>':' · '+esc(t('контакт не указан'))):esc(t('Укажите поставщика в карточке позиции'))}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${sup&&hasV2?`<button class="s" data-os="set">${esc(t('Настроить'))}</button>`:''}
+          ${!sup&&hasV2?`<span class="supall"><input list="supList" data-osall placeholder="${esc(t('Поставщик для всех'))}" aria-label="${esc(t('Поставщик для всех'))}"><button class="s" data-os="all">${esc(t('Указать всем'))}</button></span>`:''}
           <button class="p" data-os="send">${esc(s.channel==='email'?t('Отправить письмом'):t('Отправить в WhatsApp'))}</button>
           <button data-os="copy">${esc(t('Копировать'))}</button>
         </div></div>
       <div class="scroll"><table class="ord"><thead><tr><th style="width:38%">${esc(t('Позиция'))}</th><th>${esc(t('Сейчас / мин.'))}</th><th>${esc(t('Заказать'))}</th><th class="n">${esc(t('Цена'))}</th><th class="n">${esc(t('Сумма'))}</th><th></th></tr></thead><tbody>
-      ${rows.map(it=>`<tr data-oid="${esc(it.id)}"><td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button>${it.ordered_at?` <span class="chip c-acc" style="font-size:11px">${esc(t('заказано'))} ${fmtDs(it.ordered_at.slice(0,10))}</span>`:''}</td>
+      ${rows.map(it=>`<tr data-oid="${esc(it.id)}"><td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button>${hasV2?`<input class="supin" list="supList" data-osup="${esc(it.id)}" value="${esc(it.supplier||'')}" placeholder="${esc(t('Указать поставщика'))}" aria-label="${esc(t('Поставщик'))}">`:''}${it.ordered_at?` <span class="chip c-acc" style="font-size:11px">${esc(t('заказано'))} ${fmtDs(it.ordered_at.slice(0,10))}</span>`:''}</td>
         <td class="c-now"><b style="color:var(--warn)">${fmtN(packsOf(it))}</b> / ${fmtN(it.min_packs)} ${PK()}</td>
         <td class="c-st"><span class="step"><button data-oq="-1" aria-label="${esc(t('Меньше'))}">−</button><span class="v">${fmtN(suggest(it))}</span><button data-oq="1" aria-label="${esc(t('Больше'))}">+</button></span></td>
         <td class="n c-pr">${it.buy_price!=null?'₪ '+fmtM(it.buy_price):'—'}</td>
@@ -443,11 +444,30 @@ function renderOrder(){
       <div class="msg" dir="${msgLang==='he'?'rtl':'ltr'}">${esc(msgText(sup,rows))}</div>
     </section>`}).join('');
 }
+async function setSupplier(ids,sup){
+  sup=String(sup||'').trim();const prev=ids.map(id=>({id,s:items[id].supplier||''})).filter(p=>p.s!==sup);if(!prev.length)return;
+  try{
+    const {error}=await sb.from('items').update({supplier:sup,updated_at:new Date().toISOString(),updated_by:me}).in('id',prev.map(p=>p.id));if(error)throw error;
+    prev.forEach(p=>items[p.id].supplier=sup);
+    if(sup&&!suppliers[sup]){const {error:e2}=await sb.from('suppliers').upsert({name:sup},{onConflict:'name',ignoreDuplicates:true});if(!e2)suppliers[sup]={name:sup,channel:'whatsapp',contact:'',lang:'he'};
+      $('supList').innerHTML=Object.keys(suppliers).map(s=>`<option value="${esc(s)}">`).join('')}
+    renderView();if(drawerId&&!$('drawerWrap').hidden)renderDrawer();
+    toast((prev.length>1?t('Поставщик указан: {n} поз.',{n:prev.length}):t('Поставщик'))+(sup?': '+sup:' — '+t('убран')),{acts:[{label:t('Отменить'),fn:async()=>{for(const p of prev){await sb.from('items').update({supplier:p.s}).eq('id',p.id);items[p.id].supplier=p.s}renderView();if(drawerId&&!$('drawerWrap').hidden)renderDrawer()}}]});
+  }catch(err){fail('Не удалось сохранить',err)}
+}
+document.addEventListener('change',e=>{
+  const el=e.target;if(!el.matches)return;
+  if(el.matches('[data-osup]'))setSupplier([el.dataset.osup],el.value);
+  else if(el.matches('[data-dsup]'))setSupplier([el.dataset.dsup],el.value);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.supin,[data-osall]')){e.preventDefault();e.target.blur();if(e.target.matches('[data-osall]'))e.target.closest('[data-sup]').querySelector('[data-os="all"]').click()}});
 $('msgLang').onclick=e=>{const b=e.target.closest('[data-ml]');if(!b)return;msgLang=b.dataset.ml;renderOrder()};
 const ordT={};
 $('orderBody').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   const tr=b.closest('tr'),card=b.closest('[data-sup]');
+  if(b.dataset.os==='all'){const v=card.querySelector('[data-osall]').value.trim();if(!v){card.querySelector('[data-osall]').focus();return}
+    setSupplier([...card.querySelectorAll('tr[data-oid]')].map(r=>r.dataset.oid),v);return}
   if(b.dataset.oq){
     const it=items[tr.dataset.oid];
     if(!hasV2){toast(t('Нужно обновить базу.'),{err:true});return}
