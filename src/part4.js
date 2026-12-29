@@ -111,20 +111,25 @@ async function mergePair(keepId,dropId){
 }
 
 /* ================= МЕХИРОН ================= */
-const priceClosed=new Set();
+const priceTog=new Set();let priceAllOpen=false,priceQ=false;
+const isOpenP=k=>priceQ||(priceAllOpen?!priceTog.has(k):priceTog.has(k));
 const grpOf=it=>GROUPS.includes(it.grp)?it.grp:'Прочее';
-const FOOD_BRANDS=[['Hills',/hills|hill['’]s|хиллс|הילס/i],['Royal Canin',/royal\s*canin|\broyal\b|роял|רויאל/i],['Purina',/purina|pro\s*plan|пурина|פורינה/i],['Specific',/\bspecific\b|ספסיפיק/i],['Farmina',/farmina|фармина|פארמינה/i],['Brit',/\bbrit\b|брит/i],['Monge',/monge|монж|מונג/i],['Acana',/acana|акана/i],['Orijen',/orijen|ориджен/i]];
 function foodBrand(it){
-  const blob=[it.name,it.name_en,it.name_he].filter(Boolean).join(' ');
-  for(const [label,re] of FOOD_BRANDS) if(re.test(blob)) return label;
-  const m=String(it.name_en||it.name||'').match(/[A-Za-z][A-Za-z0-9'’.&-]{1,}/);
-  if(!m||/^[a-z]\/[a-z]$/i.test(m[0])) return t('Другие');
-  return m[0].replace(/^[a-z]/,c=>c.toUpperCase());
+  const blob=[it.name,it.name_en,it.name_he].filter(Boolean).join(' ').toLowerCase();
+  if(/royal\s*canin|\broyal\b|רויאל|роял/.test(blob))return 'Royal Canin';
+  if(/hill['’]?s|הילס|хиллс|prescription\s*diet|(^|[^a-z])[a-z]\s*\/\s*d([^a-z]|$)/.test(blob))return "Hill's";
+  return 'Другое';
 }
+function foodSpecies(it){
+  const blob=[it.name,it.name_en,it.name_he].filter(Boolean).join(' ').toLowerCase();
+  const cat=/\bcats?\b|feline|kitten|חתול|קיטן|кош|кот/.test(blob),dog=/\bdogs?\b|canine|puppy|כלב|פפי|собак|щен/.test(blob);
+  return cat&&!dog?'Кошки':dog&&!cat?'Собаки':'Не указано';
+}
+const BRANDS=["Hill's",'Royal Canin','Другое'],SPECIES=['Кошки','Собаки','Не указано'];
 function renderPrice(){
-  const q=norm($('pq').value);
+  const q=norm($('pq').value);priceQ=!!q;
   const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort((a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru'));
-  $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам. Цены за упаковку: закупка из накладной, цена для пациента — вручную.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
+  $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам и на кошек и собак. Цены за упаковку: закупка из накладной, цена для пациента — вручную.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
   const row=it=>{
     const en=enOf(it);
     return `<tr data-id="${esc(it.id)}">
@@ -140,28 +145,33 @@ function renderPrice(){
   if(!list.length)html=`<tr><td colspan="6" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Пока нет позиций'))}</td></tr>`;
   else GROUPS.forEach(g=>{
     const part=list.filter(it=>grpOf(it)===g);if(!part.length)return;
-    const open=!priceClosed.has(g);
+    const open=isOpenP(g);
     html+=`<tr class="grp"><td colspan="6"><button type="button" class="grpbtn" data-grp="${esc(g)}" aria-expanded="${open}"><span aria-hidden="true">${open?'▾':'▸'}</span>${esc(t(g))}<span class="cnt">${part.length}</span></button></td></tr>`;
     if(!open)return;
     if(g!=='Корма'){html+=part.map(row).join('');visible.push(...part.map(it=>it.id));return}
-    const buckets=new Map();
-    part.forEach(it=>{const b=foodBrand(it);if(!buckets.has(b))buckets.set(b,[]);buckets.get(b).push(it)});
-    [...buckets.keys()].sort((a,b)=>a===t('Другие')?1:b===t('Другие')?-1:a.localeCompare(b,'en')).forEach(b=>{
-      const key=g+'·'+b,subOpen=!priceClosed.has(key),rows=buckets.get(b);
-      html+=`<tr class="sub"><td colspan="6"><button type="button" class="subbtn" data-sub="${esc(key)}" aria-expanded="${subOpen}"><span aria-hidden="true">${subOpen?'▾':'▸'}</span>${esc(b)}<span class="cnt">${rows.length}</span></button></td></tr>`;
-      if(subOpen){html+=rows.map(row).join('');visible.push(...rows.map(it=>it.id))}
+    BRANDS.forEach(b=>{
+      const inB=part.filter(it=>foodBrand(it)===b);if(!inB.length)return;
+      const key=g+'·'+b,subOpen=isOpenP(key);
+      html+=`<tr class="sub"><td colspan="6"><button type="button" class="subbtn" data-sub="${esc(key)}" aria-expanded="${subOpen}"><span aria-hidden="true">${subOpen?'▾':'▸'}</span>${esc(t(b))}<span class="cnt">${inB.length}</span></button></td></tr>`;
+      if(!subOpen)return;
+      SPECIES.forEach(sp=>{
+        const rows=inB.filter(it=>foodSpecies(it)===sp);if(!rows.length)return;
+        const k2=key+'·'+sp,o2=isOpenP(k2);
+        html+=`<tr class="sub"><td colspan="6"><button type="button" class="subbtn sub2" data-sub="${esc(k2)}" aria-expanded="${o2}"><span aria-hidden="true">${o2?'▾':'▸'}</span>${esc(t(sp))}<span class="cnt">${rows.length}</span></button></td></tr>`;
+        if(o2){html+=rows.map(row).join('');visible.push(...rows.map(it=>it.id))}
+      });
     });
   });
   priceIds=visible;$('priceBody').innerHTML=html;
   syncSel($('ckPrice'),$('delPrice'),priceIds);syncMerge();
 }
 $('pq').oninput=renderPrice;
-$('priceFold').onclick=()=>{GROUPS.forEach(g=>priceClosed.add(g));renderPrice()};
-$('priceOpen').onclick=()=>{priceClosed.clear();renderPrice()};
+$('priceFold').onclick=()=>{priceAllOpen=false;priceTog.clear();renderPrice()};
+$('priceOpen').onclick=()=>{priceAllOpen=true;priceTog.clear();renderPrice()};
 $('priceBody').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const key=b.dataset.grp||b.dataset.sub;
-  if(key){priceClosed.has(key)?priceClosed.delete(key):priceClosed.add(key);renderPrice();return}
+  if(key){if(priceQ)return;priceTog.has(key)?priceTog.delete(key):priceTog.add(key);renderPrice();return}
   if(b.dataset.ed)openEdit(b.dataset.ed);
 };
 $('priceBody').onchange=async e=>{

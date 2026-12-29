@@ -32,7 +32,7 @@ $('rvCancel').onclick=()=>{$('review').hidden=true;lines=[];queue=[];queueAt=0;$
 function openReview(d){
   lines=(d.lines||[]).map(l=>{
     const model=l.match&&items[l.match]?l.match:'';
-    const line={name:l.name||'',packs:l.packs??1,per_pack:l.per_pack??'',unit:l.unit||'',price:l.price??'',batch:l.batch||'',expiry:l.expiry||'',name_he:l.name_he||'',name_en:l.name_en||'',grp:GROUPS.includes(l.grp)?l.grp:'Прочее',modelMatch:model,matchTouched:false,match:''};
+    const line={name:l.name||'',packs:l.packs??1,per_pack:l.per_pack??'',unit:l.unit||'',price:l.price??'',batch:l.batch||'',expiry:l.expiry||'',name_he:l.name_he||'',name_en:l.name_en||'',grp:isFood(l)?'Корма':(GROUPS.includes(l.grp)?l.grp:'Прочее'),modelMatch:model,matchTouched:false,match:''};
     line.match=chooseMatch(line,model);return line;
   });
   $('rvSupplier').value=d.supplier||'';$('rvNumber').value=d.number||'';$('rvDate').value=today();

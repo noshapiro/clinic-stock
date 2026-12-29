@@ -28,6 +28,8 @@ const PK=()=>lang==='he'?'אר׳':'уп.';
 const GROUPS=['Корма','Таблетки и капсулы','Инъекции','Вакцины','Капли и жидкости','Мази и наружные','Расходные материалы','Прочее'];
 const gL=g=>t(GROUPS.includes(g)?g:'Прочее');
 const grpOpts=sel=>GROUPS.map(g=>`<option value="${esc(g)}"${g===(GROUPS.includes(sel)?sel:'Прочее')?' selected':''}>${esc(t(g))}</option>`).join('');
+const FOOD_RE=/hill['’]?s|הילס|royal\s*canin|רויאל\s*קני|purina|pro\s*plan|פורינה|\bspecific\b|ספסיפיק|farmina|פרמינה|פארמינה|\bmonge\b|\bacana\b|orijen|\bbrit\b|vet\s*life|prescription\s*diet|veterinary\s*diet|(^|[^a-z])[a-z]\s*\/\s*d([^a-z]|$)|gastro\s*intestinal|gastrointestinal|urinary\s*s\/?o|hypoallergenic|anallergenic|satiety|renal\s*select|early\s*renal|recovery\s*can|metabolic|derm\s*defense|פחית|שימורים|מזון|פאוץ|תבשיל|\bpouch\b|\bcans?\b|корм/i;
+const isFood=it=>FOOD_RE.test([it.name,it.name_he,it.name_en].filter(Boolean).join(' ').toLowerCase());
 const REASONS=['На приёме','Просрочка','Брак','Другое'];
 const isHe=s=>/[\u0590-\u05FF]/.test(s||'');
 const heOf=it=>it.name_he||(isHe(it.name)?it.name:'');
@@ -65,11 +67,13 @@ let stockIds=[],sumIds=[],priceIds=[];
 const money=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return v==null||String(v).trim()===''||!isFinite(x)?null:x};
 const fmtM=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const fmtP=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
-const fix=it=>({...it,qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
+const fix=it=>({...it,...(it.grp!=='Корма'&&isFood(it)?{grp:'Корма',_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
 async function loadAll(){
   const [a,b]=await Promise.all([sb.from('items').select('*'),sb.from('receipts').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(300)]);
   if(a.error){$('invBody').innerHTML=`<div class="empty err">${esc(t('Ошибка загрузки'))}: ${esc(a.error.message)}</div>`;return}
   items={};for(const it of a.data)items[it.id]=fix(it);
+  const gfix=Object.values(items).filter(it=>it._grpFix).map(it=>it.id);
+  if(gfix.length)sb.from('items').update({grp:'Корма'}).in('id',gfix).then(({error})=>{if(!error)gfix.forEach(id=>{if(items[id])delete items[id]._grpFix})});
   receipts=b.data||[];
   const [bt,mv,sp,lc]=await Promise.all([
     sb.from('batches').select('*').gt('qty',0),
