@@ -150,9 +150,11 @@ function sameId(a,b){
   if(a.form&&b.form&&a.form!==b.form) return false;
   if(a.species&&b.species&&a.species!=='both'&&b.species!=='both'&&a.species!==b.species) return false;
   if(!a.tokens.size||!b.tokens.size||a.tokens.size!==b.tokens.size) return false;
-  for(const t of a.tokens) if(!b.tokens.has(t)) return false;
+  for(const t of a.tokens) if(!b.tokens.has(t)&&!nearTok(t,b.tokens)) return false;
   return true;
 }
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const q=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=q}}return m[b.length]}
+function nearTok(t,set){if(t.length<6)return false;for(const u of set)if(u.length>=6&&lev(t,u)<=1)return true;return false}
 function compatibleId(a,b){
   if(!strengthEqual(a.strength,b.strength)) return false;
   if(a.form&&b.form&&a.form!==b.form) return false;

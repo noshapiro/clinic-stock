@@ -66,6 +66,7 @@ function renderStock(){
   else html=rows.map(row).join('');
   $('invBody').innerHTML=html;
   syncSel($('ckStock'),$('delStock'),stockIds);
+  renderDupNote();
 }
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;stockFilter=b.dataset.f;renderStock()};
 $('q').oninput=renderStock;$('stockSort').onchange=renderStock;
@@ -116,7 +117,7 @@ function closeDrawer(){$('drawerWrap').hidden=true;drawerId=null}
 $('drawerWrap').onclick=e=>{if(e.target.id==='drawerWrap')closeDrawer()};
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
   if(!$('scanW').hidden){closeScan();return}
-  for(const id of ['pickDlg','reasonDlg','supDlg','mergeDlg','dlg','moreW'])if(!$(id).hidden){$(id).hidden=true;return}
+  for(const id of ['pickDlg','reasonDlg','supDlg','mergeDlg','dupDlg','dlg','moreW'])if(!$(id).hidden){$(id).hidden=true;return}
   if(!$('drawerWrap').hidden)closeDrawer()});
 function renderDrawer(){
   const it=items[drawerId];if(!it){closeDrawer();return}
@@ -495,3 +496,67 @@ function renderJournal(){
 $('jChips').onclick=e=>{const b=e.target.closest('[data-jf]');if(!b)return;jFilter=b.dataset.jf;renderJournal()};
 $('jq').oninput=renderJournal;
 $('jMore').onclick=async()=>{const min=jAll[jAll.length-1].id;const {data,error}=await sb.from('movements').select('*').lt('id',min).order('id',{ascending:false}).limit(300);if(error){fail('Не удалось',error);return}jAll=jAll.concat(data||[]);if(!data||data.length<300)$('jMore').dataset.end='1';renderJournal();if($('jMore').dataset.end)$('jMore').hidden=true};
+
+/* ================= ДУБЛИ ================= */
+let notDup=new Set();try{notDup=new Set(JSON.parse(localStorage.getItem('notdup')||'[]'))}catch(_){}
+const pairKey=(a,b)=>[a.id,b.id].sort().join('|');
+function findDupes(){
+  const list=Object.values(items);
+  const idc=new Map(list.map(it=>[it.id,identity(it)]));
+  const out=[];
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    const a=list[i],b=list[j];
+    if(notDup.has(pairKey(a,b)))continue;
+    if((+a.per_pack||1)!==(+b.per_pack||1))continue;
+    const A=idc.get(a.id),B=idc.get(b.id);
+    if(!strengthEqual(A.strength,B.strength))continue;
+    const ha=foldName(a.name_he),hb=foldName(b.name_he);
+    const ea=foldName(a.name_en||a.name),eb=foldName(b.name_en||b.name);
+    if((ha&&ha===hb)||(ea.length>8&&lev(ea,eb)<=2)||sameId(A,B))out.push([a,b]);
+  }
+  return out;
+}
+function recOf(id){return receipts.filter(r=>(r.lines||[]).some(l=>l&&l.item_id===id))}
+let dupes=[];
+function renderDupNote(){
+  dupes=findDupes();
+  $('dupNote').hidden=!dupes.length;
+  if(dupes.length)$('dupTxt').textContent=t('Похоже на дубли: {n} пар позиций с почти одинаковым названием.',{n:dupes.length});
+}
+function renderDupList(){
+  dupes=findDupes();
+  if(!dupes.length){$('dupList').innerHTML=`<div class="empty">${esc(t('Дублей не осталось'))}</div>`;return}
+  $('dupList').innerHTML=dupes.map(([a,b],i)=>{
+    const ra=recOf(a.id),rb=recOf(b.id);
+    const sameInv=ra.some(x=>x.number&&rb.some(y=>y.id!==x.id&&y.number===x.number&&norm(y.supplier)===norm(x.supplier)));
+    const pref=keepFirst(a,b)[0].id;
+    const side=it=>{const rs=recOf(it.id);return `<label style="flex:1 1 220px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:block;cursor:pointer"><span class="chk small" style="min-height:28px"><input type="radio" name="dk${i}" value="${esc(it.id)}"${it.id===pref?' checked':''}>${esc(t('Оставить это название'))}</span><b style="display:block">${esc(it.name)}</b><span class="muted small">${esc(heOf(it)||'')}</span><div style="margin-top:4px">${qtyTxt(it)}</div><div class="muted small">${rs.length?rs.slice(0,3).map(r=>fmtD(r.date)+(r.number?' №'+esc(r.number):'')).join(', '):esc(t('без накладной'))}</div></label>`};
+    return `<div class="card" style="padding:12px"><div style="display:flex;gap:10px;flex-wrap:wrap">${side(a)}${side(b)}</div>
+      ${sameInv?`<p class="small" style="color:var(--amber);margin:8px 0 0"><b>${esc(t('Похоже, одну и ту же накладную провели дважды.'))}</b> ${esc(t('Тогда остаток задвоен — лучше оставить одну позицию без сложения.'))}</p>`:''}
+      <div class="acts" style="margin-top:10px">${isAdmin?`<button class="p" data-dm="${i}">${esc(t('Объединить и сложить остатки'))}</button><button data-dk="${i}">${esc(t('Оставить одну без сложения'))}</button>`:`<span class="muted small">${esc(t('Объединить может администратор'))}</span>`}<button class="s" data-dn="${i}">${esc(t('Это разные'))}</button></div></div>`}).join('');
+}
+$('dupOpen').onclick=()=>{renderDupList();$('dupDlg').hidden=false};
+$('dupClose').onclick=()=>{$('dupDlg').hidden=true};
+$('dupDlg').onclick=e=>{if(e.target.id==='dupDlg')$('dupDlg').hidden=true};
+function keepFirst(a,b){
+  const score=it=>(it.sell_price!=null?2:0)+(isHe(it.name)?1:0)+recOf(it.id).length;
+  return score(b)>score(a)?[b,a]:[a,b];
+}
+$('dupList').onclick=async e=>{
+  const bt=e.target.closest('button');if(!bt)return;
+  const i=+(bt.dataset.dm??bt.dataset.dk??bt.dataset.dn);const pr=dupes[i];if(!pr)return;
+  const kid=($('dupList').querySelector(`input[name=dk${i}]:checked`)||{}).value;
+  const [keep,drop]=kid?(kid===pr[0].id?[pr[0],pr[1]]:[pr[1],pr[0]]):keepFirst(pr[0],pr[1]);
+  bt.disabled=true;
+  try{
+    if(bt.dataset.dn!=null){notDup.add(pairKey(pr[0],pr[1]));try{localStorage.setItem('notdup',JSON.stringify([...notDup]))}catch(_){}}
+    else if(bt.dataset.dm!=null){await mergePair(keep.id,drop.id);toast(t('Объединено в «{n}». Вторая позиция убрана.',{n:keep.name}))}
+    else{
+      const qtyBefore=keep.qty;
+      await mergePair(keep.id,drop.id);
+      if(items[keep.id]&&items[keep.id].qty!==Math.max(qtyBefore,drop.qty))await move(keep.id,Math.max(qtyBefore,drop.qty)-items[keep.id].qty,'adjust',t('Дубль накладной'),'');
+      toast(t('Оставлена одна позиция: «{n}»',{n:keep.name}));await loadAll();
+    }
+  }catch(err){fail('Не удалось',err)}
+  renderDupList();renderDupNote();if(!dupes.length)$('dupDlg').hidden=true;
+};

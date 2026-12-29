@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -99,6 +99,7 @@
 <button id="undoBtn" disabled data-i>↶ Отменить</button>
 <button id="delStock" class="danger adm" disabled data-i>Удалить выбранные</button>
 </div>
+<div id="dupNote" class="card" hidden style="padding:12px 16px;background:var(--amberbg);border-color:#f6d9a8;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="dupTxt" style="flex:1 1 220px"></span><button id="dupOpen" data-i>Посмотреть</button></div>
 <div class="pills" id="chips" role="group" aria-label="Группы"></div>
 <div class="card stockcard" id="stockCard">
 <div class="ihead"><span class="ck"><input type="checkbox" id="ckStock" aria-label="Выбрать все"></span><span data-i>Наименование</span><span data-i>Остаток</span><span data-i>Ближайший срок</span><span class="n" data-i>Быстро списать</span></div>
@@ -274,6 +275,12 @@
 <div id="mergeChoices"></div>
 <div class="acts"><button class="p" id="mergeOk" data-i>Объединить</button><button id="mergeClose" data-i>Отмена</button></div>
 </div></div>
+<div class="dlgw" id="dupDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="dupT" style="width:min(680px,100%)">
+<h3 id="dupT" data-i>Похожие позиции</h3>
+<p class="muted" data-i>Проверьте каждую пару. Если это один товар — объедините. Если одну накладную провели дважды — оставьте одну позицию без сложения.</p>
+<div id="dupList" style="display:flex;flex-direction:column;gap:12px"></div>
+<div class="acts"><button id="dupClose" data-i>Закрыть</button></div>
+</div></div>
 <div class="dlgw" id="supDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="supT">
 <h3 id="supT"></h3>
 <label class="fld"><span data-i>Как заказываем</span><select id="supCh"><option value="whatsapp">WhatsApp</option><option value="email" data-i>Почта</option><option value="other" data-i>Другое</option></select></label>
@@ -307,10 +314,10 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=2"></script>
-<script src="app-core.js?v=2"></script>
-<script src="app-views.js?v=2"></script>
-<script src="app-more.js?v=2"></script>
-<script src="app-start.js?v=2"></script>
+<script src="i18n-he.js?v=3"></script>
+<script src="app-core.js?v=3"></script>
+<script src="app-views.js?v=3"></script>
+<script src="app-more.js?v=3"></script>
+<script src="app-start.js?v=3"></script>
 </body>
 </html>

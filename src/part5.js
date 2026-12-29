@@ -42,6 +42,10 @@ function openReview(d){
 $('manualBtn').onclick=()=>{queue=[];queueAt=0;openReview({lines:[{name:'',packs:1}]});$('revBody').querySelector('input').focus()};
 $('rvSave').onclick=async()=>{
   const good=lines.filter(l=>String(l.name).trim()&&num(l.packs)>0);
+  const num0=$('rvNumber').value.trim(),sup0=$('rvSupplier').value.trim();
+  const twin=num0&&receipts.find(r=>r.number===num0&&norm(r.supplier)===norm(sup0));
+  if(twin&&$('rvSave').dataset.sure!=='1'){$('rvSave').dataset.sure='1';$('rvSave').textContent=t('Уже проведена {d}. Нажмите ещё раз, если это новая',{d:fmtD(twin.date)});setStatus(t('Накладная №{n} от этого поставщика уже есть в истории ({d}). Если провести снова, остатки задвоятся.',{n:num0,d:fmtD(twin.date)}),true);setTimeout(()=>{$('rvSave').dataset.sure='';$('rvSave').textContent=t('Добавить в остатки')},8000);return}
+  $('rvSave').dataset.sure='';$('rvSave').textContent=t('Добавить в остатки');
   if(!good.length){status(t('Нет строк с названием и количеством'),true);return}
   $('rvSave').disabled=true;
   const prepared=[];
