@@ -55,7 +55,7 @@ function renderStock(){
     const su=pk?PK():uL(it.unit);
     return `<div class="irow${isLow(it)?' low':''}">
       <span class="ck"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))} ${esc(nm(it))}"></span>
-      <button class="nm" data-open="${esc(it.id)}"><b>${esc(nm(it))}</b><span class="muted small">${esc(gL(it.grp))}${alt(it)?' · <span class="'+(isHe(alt(it))?'he':'')+'">'+esc(alt(it))+'</span>':''}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span></button>
+      <button class="nm" data-open="${esc(it.id)}"><b dir="auto" style="text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(gL(it.grp))}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span><span class="enm" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</span></button>
       <span class="q">${qtyTxt(it)}${isLow(it)?' <span class="chip c-warn" style="font-size:12px">'+esc(t('мало'))+'</span>':''}</span>
       <span class="exp">${e?(soon?`<span class="chip ${e<today()?'c-warn':'c-amber'}">${fmtD(e)}</span>`:fmtD(e)):'<span class="miss">—</span>'}</span>
       <span class="qa step"><button data-qm="${esc(it.id)}" aria-label="${esc(t('Списать'))} 1 ${esc(su)}">−</button><button data-qp="${esc(it.id)}" aria-label="${esc(t('Добавить'))} 1 ${esc(su)}">+</button>${it.per_pack>1?`<button class="u" data-qu="${esc(it.id)}" aria-label="${esc(t('Единица'))}">${esc(su)}</button>`:`<span class="u chip c-acc" style="min-height:0;height:auto">${esc(su)}</span>`}</span>
@@ -125,7 +125,7 @@ function renderDrawer(){
   const per=it.per_pack>1,pcs=dw.pk&&per?dw.n*it.per_pack:dw.n,su=dw.pk&&per?PK():u;
   $('drawer').innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-    <div style="min-width:0"><span class="chip c-acc">${esc(gL(it.grp))}</span>
+    <div style="min-width:0"><select class="grpsel" data-dgrp="${esc(it.id)}" aria-label="${esc(t('Категория'))}">${GROUPS.map(g=>`<option value="${esc(g)}"${grpOf(it)===g?' selected':''}>${esc(t(g))}</option>`).join('')}</select>
       <h2 id="dName" style="margin:10px 0 2px;font-size:26px;font-weight:600">${esc(nm(it))}</h2>
       <div class="muted">${[nm(it)!==it.name?it.name:'',enOf(it)!==nm(it)?enOf(it):'',heOf(it)!==nm(it)?heOf(it):''].filter(Boolean).map(x=>`<span class="${isHe(x)?'he':''}">${esc(x)}</span>`).join(' · ')}</div></div>
     <button data-x aria-label="${esc(t('Закрыть'))}" style="width:44px;padding:0;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -491,6 +491,9 @@ async function setSupplier(ids,sup){
 }
 document.addEventListener('change',e=>{
   const el=e.target;if(!el.matches)return;
+  if(el.matches('[data-dgrp]')){const id=el.dataset.dgrp,it=items[id],prev=it.grp,g=el.value;
+    (async()=>{try{await setField(id,{grp:g,...('species' in it?{species:g!=='Корма'&&isFood(it)?'-':(it.species==='-'?'':it.species)}:{})});renderView();renderDrawer();
+      toast(nm(it)+' → '+t(g),{acts:[{label:t('Отменить'),fn:async()=>{await setField(id,{grp:prev});renderView();if(drawerId===id)renderDrawer()}}]})}catch(err){fail('Не удалось сохранить',err)}})();return}
   if(el.matches('[data-osup],[data-dsup]')){const v=pickSup(el);if(v!=null)setSupplier([el.dataset.osup||el.dataset.dsup],v)}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-osall]')){e.preventDefault();e.target.blur();if(e.target.matches('[data-osall]'))e.target.closest('[data-sup]').querySelector('[data-os="all"]').click()}});
