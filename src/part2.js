@@ -87,6 +87,7 @@ async function loadAll(){
   lastCount=hasV2&&lc.data&&lc.data[0]?lc.data[0].at:null;
   $('v2note').hidden=hasV2||!isAdmin;
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
+  if(typeof calcListed==='function')calcListed();
   $('supList').innerHTML=[...new Set([...Object.keys(suppliers),...receipts.map(r=>r.supplier).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('');
   renderView();
   if(drawerId&&!$('drawerWrap').hidden)renderDrawer();
@@ -154,7 +155,7 @@ $('undoBtn').onclick=()=>doUndo();
 /* ================= ПОМОЩНИКИ ================= */
 const packsOf=it=>it.per_pack>0?it.qty/it.per_pack:it.qty;
 const isLow=it=>it.min_packs>0&&packsOf(it)<it.min_packs;
-const inStock=it=>it.qty>0||!!it.last_in||it.min_packs>0;
+const inStock=it=>it.qty>0||!!it.last_in||it.min_packs>0||(typeof LISTED!=='undefined'&&LISTED.has(it.id));
 const bOf=id=>batches.filter(b=>b.item_id===id&&+b.qty>0).sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||String(a.created_at).localeCompare(String(b.created_at)));
 function nearExp(it){const bs=bOf(it.id).filter(b=>b.expiry);return bs.length?bs[0].expiry:(it.qty>0?it.expiry:null)||null}
 const soonD=()=>plusDays(60);
