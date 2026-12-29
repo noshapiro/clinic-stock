@@ -159,7 +159,7 @@ async function saveDraft(btn){
   const rec={kind:L.id,title:L.t,status:'draft',started_at:rnd.started,done_at:new Date().toISOString(),by_email:me,marks:rnd.marks,rows:[],stats:{}};
   const q=rnd.draftId?sb.from('count_rounds').update(rec).eq('id',rnd.draftId):sb.from('count_rounds').insert(rec).select('id').single();
   const {error}=await q;
-  if(error){btn.disabled=false;toast(t('Не удалось сохранить на сервере — нужно обновить базу. Отметки остаются на этом телефоне.'),{err:true});return}
+  if(error){btn.disabled=false;console.error('count_rounds',error);toast(t('Не удалось сохранить на сервере. Отметки остаются на этом телефоне.')+' ['+[error.code,error.message,error.details,error.hint].filter(Boolean).join(' · ')+']',{err:true,ms:15000});return}
   rnd=null;saveRnd();rndHist=null;toast(t('Сохранено. Продолжить можно в любой момент — кнопка «Продолжить».'));renderCount();window.scrollTo(0,0);
 }
 async function finishRound(btn){
