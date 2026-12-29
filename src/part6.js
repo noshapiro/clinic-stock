@@ -18,7 +18,14 @@ function calcListed(){
 const rKey=(L,S,r)=>L.id+'|'+S.id+'|'+r.en;
 const rName=r=>lang==='he'?r.he:r.he;
 let rnd=null,rndHist=null,rndHistErr=false,rndMissOpen=false,rndDone=null;
-function loadRnd(){try{rnd=JSON.parse(localStorage.getItem('round')||'null')}catch(_){rnd=null}}
+function loadRnd(){try{rnd=JSON.parse(localStorage.getItem('round')||'null')}catch(_){rnd=null}
+  /* один раз подставить отметки обхода 29.12.2026, сделанного до появления черновиков */
+  try{for(const r of RECOVER){const fk='rec:'+r.started_at;if(localStorage.getItem(fk)||String(me||'').toLowerCase()!==r.by_email)continue;
+    if(rnd&&rnd.kind!==r.kind)continue;
+    if(!rnd)rnd={kind:r.kind,started:r.started_at,marks:{}};
+    Object.entries(r.marks).forEach(([k,v])=>{const c=rnd.marks[k];if(!c||(!c.m&&(c.v==null||c.v==='')))rnd.marks[k]={...v}});
+    localStorage.setItem(fk,'1');saveRnd()}}catch(_){}
+}
 function saveRnd(){try{rnd?localStorage.setItem('round',JSON.stringify(rnd)):localStorage.removeItem('round')}catch(_){}}
 const curList=()=>rnd&&ROUNDS.find(L=>L.id===rnd.kind);
 function missingRows(){
@@ -44,8 +51,6 @@ async function loadRndHist(){
   rndHistErr=!!error;const all=error?[]:data||[];
   if(!error){
     let p=pendGet();for(const r of p.slice()){const {error:e}=await sb.from('count_rounds').insert(r);if(!e){p=p.filter(x=>x!==r);all.unshift(r)}}pendSet(p);
-    if(isAdmin)for(const r of RECOVER){if(all.some(x=>x.started_at&&new Date(x.started_at).getTime()===new Date(r.started_at).getTime()))continue;
-      const rec={...r,status:'draft',done_at:r.started_at,rows:[],stats:{}};const {data:d,error:e}=await sb.from('count_rounds').insert(rec).select('id').single();if(!e)all.unshift({...rec,id:d&&d.id})}
   }
   rndHist=all.filter(x=>x.status!=='draft');rndDrafts=all.filter(x=>x.status==='draft');
   if(view==='count'&&!rnd)renderRndBox();
@@ -114,7 +119,7 @@ function renderRound(){
   $('rndView').innerHTML=`<div class="rhead"><div><b style="font-size:18px">${esc(t(L.t))}</b><div class="muted small">${esc(t('Начат'))} ${fmtD(rnd.started.slice(0,10))} ${new Date(rnd.started).toTimeString().slice(0,5)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="s" data-rcancel>${esc(t(rnd.draftId?'Выйти без сохранения':'Отменить обход'))}</button></div></div>
     <div><b id="rProg">${esc(t('Отмечено {a} из {b}',{a:done,b:total}))}</b><div class="prog" style="margin-top:6px"><i id="rBar" style="width:${total?done/total*100:0}%"></i></div></div>
     <div class="rlist">${html}</div>
-    <div class="sticky"><span class="muted" id="rSum" style="flex:1 1 200px">${esc(low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке'))}</span><div class="rbtns"><button data-rdraft>${esc(t('Доделать позже'))}</button><button class="p" data-rsave>${esc(t('Завершить'))}</button></div></div>`;
+    <div class="sticky"><span class="muted" id="rSum" style="flex:1 1 200px">${esc(low?t('{n} заканчивается → в список к заказу',{n:low}):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке'))}</span><div class="rbtns"><button data-rdraft class="rdraft"><b>${esc(t('Сохранить'))}</b><span>${esc(t('Продолжить позже'))}</span></button><button class="p" data-rsave>${esc(t('Завершить'))}</button></div></div>`;
 }
 function rndUpd(){
   const L=curList();let total=0,done=0,low=0;
