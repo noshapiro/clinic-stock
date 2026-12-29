@@ -19,3 +19,15 @@ create policy rounds_del  on public.count_rounds for delete using (public.is_adm
 grant select, insert, delete on public.count_rounds to authenticated;
 alter table public.items add column if not exists species text not null default '';
 notify pgrst, 'reload schema';
+
+-- Цена для пациента за штуку (таблетку, мл…), рядом с ценой за упаковку
+alter table public.items add column if not exists sell_unit numeric;
+create or replace function public.trg_items_guard() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if (new.sell_price is distinct from old.sell_price or new.sell_unit is distinct from old.sell_unit) and not is_admin() then
+    raise exception 'Цену для пациента меняет только администратор';
+  end if;
+  return new;
+end $$;
+notify pgrst, 'reload schema';

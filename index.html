@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=14">
+<link rel="stylesheet" href="app.css?v=15">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -164,7 +164,7 @@
 </div>
 <div class="card scroll">
 <table class="tb stack" id="priceTable">
-<thead><tr><th class="ck adm"><input type="checkbox" id="ckPrice" aria-label="Выбрать все"></th><th data-i>Наименование</th><th data-i>Название (English)</th><th class="n" data-i>Закупка, ₪</th><th class="n" data-i>Пациенту, ₪</th><th></th></tr></thead>
+<thead><tr><th class="ck adm"><input type="checkbox" id="ckPrice" aria-label="Выбрать все"></th><th data-i>Наименование</th><th data-i>Название (English)</th><th class="n" data-i>Закупка, ₪</th><th class="n" data-i>Пациенту за уп., ₪</th><th class="n" data-i>Пациенту за шт., ₪</th><th></th></tr></thead>
 <tbody id="priceBody"></tbody>
 </table>
 </div>
@@ -266,7 +266,8 @@
 <label class="fld"><span data-i>Мин. остаток (упак.)</span><input id="eMin" type="number" min="0" step="any"></label>
 <label class="fld"><span data-i>Штрихкод</span><input id="eBar" inputmode="numeric"></label>
 <label class="fld"><span data-i>Закупка, ₪</span><input id="eBuy" inputmode="decimal"></label>
-<label class="fld"><span data-i>Пациенту, ₪</span><input id="eSell" inputmode="decimal"></label>
+<label class="fld"><span data-i>Пациенту за уп., ₪</span><input id="eSell" inputmode="decimal"></label>
+<label class="fld" id="eSellUL"><span data-i>Пациенту за шт., ₪</span><input id="eSellU" inputmode="decimal"></label>
 </div>
 <p class="muted small" id="eSellNote" hidden data-i>Цену для пациента меняет только администратор.</p>
 <div class="acts">
@@ -320,12 +321,12 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=14"></script>
-<script src="app-core.js?v=14"></script>
-<script src="app-views.js?v=14"></script>
-<script src="app-more.js?v=14"></script>
-<script src="app-lists.js?v=14"></script>
-<script src="app-rounds.js?v=14"></script>
-<script src="app-start.js?v=14"></script>
+<script src="i18n-he.js?v=15"></script>
+<script src="app-core.js?v=15"></script>
+<script src="app-views.js?v=15"></script>
+<script src="app-more.js?v=15"></script>
+<script src="app-lists.js?v=15"></script>
+<script src="app-rounds.js?v=15"></script>
+<script src="app-start.js?v=15"></script>
 </body>
 </html>

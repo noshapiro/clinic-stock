@@ -133,7 +133,7 @@ function renderDrawer(){
   <div class="dtiles">
     <div><span class="muted small">${esc(t('Остаток'))}</span><b>${per?fmtN(packsOf(it))+' '+PK():fmtN(it.qty)+' '+esc(u)}</b><span class="muted small">${per?fmtN(it.qty)+' '+esc(u)+' · '+t('по {n}',{n:fmtN(it.per_pack)}):(it.min_packs?t('мин.')+' '+fmtN(it.min_packs):'')}</span></div>
     <div><span class="muted small">${esc(t('Закупка'))}</span><b>${it.buy_price!=null?'₪ '+fmtP(it.buy_price):'—'}</b><span class="muted small">${esc(t('за упаковку'))}</span></div>
-    <div><span class="muted small">${esc(t('Пациенту'))}</span><b>${it.sell_price!=null?'₪ '+fmtP(it.sell_price):'—'}</b><span class="muted small">${esc(t('за упаковку'))}</span></div>
+    <div><span class="muted small">${esc(t('Пациенту'))}</span><b>${it.sell_price!=null?'₪ '+fmtP(it.sell_price):'—'}</b><span class="muted small">${esc(t('за упаковку'))}${it.sell_unit!=null?' · ₪ '+fmtP(it.sell_unit)+' '+esc(t('за'))+' '+esc(uL(it.unit)):''}</span></div>
   </div>
   ${isLow(it)?`<div class="chip c-warn" style="align-self:flex-start">${esc(t('Ниже минимума'))} (${fmtN(it.min_packs)} ${PK()})</div>`:''}
   ${it.ordered_at?`<div class="chip c-acc" style="align-self:flex-start">${esc(t('заказано'))} ${fmtD(it.ordered_at.slice(0,10))}</div>`:''}
@@ -211,11 +211,11 @@ function openEdit(id){
   $('dlgT').textContent=nm(cur);
   $('eName').value=cur.name;$('eHe').value=cur.name_he||'';$('eEn').value=cur.name_en||'';$('eGrp').innerHTML=grpOpts(cur.grp);
   $('ePer').value=cur.per_pack||1;$('eUnit').value=cur.unit||'';$('ePacks').value=r2(packsOf(cur));$('eQty').value=r2(cur.qty);
-  $('eMin').value=cur.min_packs||'';$('eBuy').value=cur.buy_price??'';$('eSell').value=cur.sell_price??'';
+  $('eMin').value=cur.min_packs||'';$('eBuy').value=cur.buy_price??'';$('eSell').value=cur.sell_price??'';$('eSellU').value=cur.sell_unit??'';$('eSellUL').hidden=!('sell_unit' in cur);
   $('eSup').value=cur.supplier||'';$('eBar').value=cur.barcode||'';
   $('eSp').value=cur.species==='-'?'':(cur.species||'');$('eSpL').hidden=!('species' in cur);
   $('eSup').disabled=$('eBar').disabled=!hasV2;
-  $('eSell').disabled=!isAdmin;$('eSellNote').hidden=isAdmin;
+  $('eSell').disabled=!isAdmin;$('eSellU').disabled=!isAdmin;$('eSellNote').hidden=isAdmin;
   $('dlg').hidden=false;$('eName').focus();
 }
 const closeDlg=()=>{$('dlg').hidden=true;cur=null};
@@ -226,7 +226,7 @@ $('eQty').oninput=()=>{const q=num($('eQty').value);if(q!=null)$('ePacks').value
 $('ePer').oninput=$('ePacks').oninput;
 $('eSave').onclick=async()=>{
   if(!cur)return;const prev={...cur};
-  const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:$('eUnit').value.trim(),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
+  const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:$('eUnit').value.trim(),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,...('sell_unit' in cur?{sell_unit:isAdmin?money($('eSellU').value):cur.sell_unit}:{}),supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
   closeDlg();
   try{await saveItem(it);const u=pushUndo(t('изменение')+' «'+nm(it)+'»',{prev});toast(t('Сохранено')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});if(drawerId===it.id)renderDrawer()}
   catch(e){fail('Не удалось сохранить',e)}

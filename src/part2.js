@@ -67,7 +67,7 @@ let stockIds=[],sumIds=[],priceIds=[];
 const money=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return v==null||String(v).trim()===''||!isFinite(x)?null:x};
 const fmtM=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const fmtP=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
-const fix=it=>({...it,...(it.grp!=='Корма'&&it.species!=='-'&&isFood(it)?{grp:'Корма',_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
+const fix=it=>({...it,...(it.grp!=='Корма'&&it.species!=='-'&&isFood(it)?{grp:'Корма',_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),...('sell_unit' in it?{sell_unit:money(it.sell_unit)}:{}),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
 async function loadAll(){
   const [a,b]=await Promise.all([sb.from('items').select('*'),sb.from('receipts').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(300)]);
   if(a.error){$('invBody').innerHTML=`<div class="empty err">${esc(t('Ошибка загрузки'))}: ${esc(a.error.message)}</div>`;return}
@@ -104,10 +104,10 @@ const BASE_FIELDS=['name','name_he','name_en','grp','unit','per_pack','qty','min
 const V2_FIELDS=['barcode','supplier','order_qty'];
 function snapshot(it){
   const row={id:it.id};
-  [...BASE_FIELDS,...(hasV2?V2_FIELDS:[]),...('species' in it?['species']:[])].forEach(k=>{
+  [...BASE_FIELDS,...(hasV2?V2_FIELDS:[]),...('species' in it?['species']:[]),...('sell_unit' in it?['sell_unit']:[])].forEach(k=>{
     let v=it[k];
     if((k==='expiry'||k==='last_in')&&(v===''||v==null))v=null;
-    if(k==='buy_price'||k==='sell_price')v=money(v);
+    if(k==='buy_price'||k==='sell_price'||k==='sell_unit')v=money(v);
     if(k==='barcode'||k==='supplier'||k==='species')v=v||'';
     row[k]=v;
   });
@@ -115,7 +115,7 @@ function snapshot(it){
 }
 async function saveItem(it){
   const row=snapshot(it);delete row.id;
-  if(!isAdmin)delete row.sell_price;
+  if(!isAdmin){delete row.sell_price;delete row.sell_unit}
   row.updated_at=new Date().toISOString();row.updated_by=me;
   const {error}=await sb.from('items').update(row).eq('id',it.id);if(error)throw error;
   items[it.id]={...items[it.id],...row,id:it.id};renderView();
