@@ -273,3 +273,7 @@ grant execute on function public.move_qty(uuid,numeric,text,text,text), public.t
 notify pgrst, 'reload schema';
 
 select 'Готово: база обновлена до версии 2' as result;
+
+-- 13. Для кого корм (кошки/собаки), ручной выбор в мехироне
+alter table public.items add column if not exists species text not null default '';
+notify pgrst, 'reload schema';

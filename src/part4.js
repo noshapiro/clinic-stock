@@ -90,7 +90,8 @@ async function mergePair(keepId,dropId){
     expiry:earlier(keep.expiry,drop.expiry),
     grp:keep.grp&&keep.grp!=='Прочее'?keep.grp:(drop.grp||keep.grp||'Прочее'),
     barcode:keep.barcode||drop.barcode||'',
-    supplier:keep.supplier||drop.supplier||''
+    supplier:keep.supplier||drop.supplier||'',
+    ...('species' in keep?{species:keep.species||drop.species||''}:{})
   };
   const changed=[];
   for(const r of await allReceiptLines()){
@@ -121,6 +122,7 @@ function foodBrand(it){
   return 'Другое';
 }
 function foodSpecies(it){
+  if(it.species==='cat')return 'Кошки';if(it.species==='dog')return 'Собаки';
   const blob=[it.name,it.name_en,it.name_he].filter(Boolean).join(' ').toLowerCase();
   const cat=/\bcats?\b|feline|kitten|חתול|קיטן|кош|кот/.test(blob),dog=/\bdogs?\b|canine|puppy|כלב|פפי|собак|щен/.test(blob);
   return cat&&!dog?'Кошки':dog&&!cat?'Собаки':'Не указано';
@@ -129,24 +131,24 @@ const BRANDS=["Hill's",'Royal Canin','Другое'],SPECIES=['Кошки','Со
 function renderPrice(){
   const q=norm($('pq').value);priceQ=!!q;
   const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort((a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru'));
-  $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам и на кошек и собак. Цены за упаковку: закупка из накладной, цена для пациента — вручную.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
+  $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам и на кошек и собак. Цены за упаковку: закупка из накладной, цена для пациента — вручную.')+' '+t('Чтобы перенести позицию в другую группу, перетащите строку на заголовок группы.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
   const row=it=>{
     const en=enOf(it);
-    return `<tr data-id="${esc(it.id)}">
+    return `<tr data-id="${esc(it.id)}" draggable="true" class="dragrow">
       <td class="ck adm"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))}"></td>
       <td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button></td>
       <td>${en?esc(en):'<span class="miss">—</span>'}</td>
       <td class="n"><input data-k="buy_price" inputmode="decimal" value="${it.buy_price??''}" placeholder="${esc(t('из накладной'))}" aria-label="${esc(t('Закупка, ₪'))}"></td>
       <td class="n"><input data-k="sell_price" inputmode="decimal" value="${it.sell_price??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту, ₪'))}"${isAdmin?'':' disabled'}></td>
-      <td><button class="s" data-ed="${esc(it.id)}">${esc(t('Изменить'))}</button></td>
+      <td><div style="display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap">${grpOf(it)==='Корма'&&foodSpecies(it)==='Не указано'?`<button class="pill" style="min-height:34px;padding:0 10px" data-sp="cat" data-id="${esc(it.id)}">${esc(t('Кошки'))}</button><button class="pill" style="min-height:34px;padding:0 10px" data-sp="dog" data-id="${esc(it.id)}">${esc(t('Собаки'))}</button>`:''}<button class="s" data-ed="${esc(it.id)}">${esc(t('Изменить'))}</button></div></td>
     </tr>`;
   };
   let html='',visible=[];
   if(!list.length)html=`<tr><td colspan="6" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Пока нет позиций'))}</td></tr>`;
   else GROUPS.forEach(g=>{
-    const part=list.filter(it=>grpOf(it)===g);if(!part.length)return;
+    const part=list.filter(it=>grpOf(it)===g);if(!part.length&&(priceQ||!isAdmin&&false||!Object.keys(items).length))return;
     const open=isOpenP(g);
-    html+=`<tr class="grp"><td colspan="6"><button type="button" class="grpbtn" data-grp="${esc(g)}" aria-expanded="${open}"><span aria-hidden="true">${open?'▾':'▸'}</span>${esc(t(g))}<span class="cnt">${part.length}</span></button></td></tr>`;
+    html+=`<tr class="grp droptg" data-dropg="${esc(g)}"><td colspan="6"><button type="button" class="grpbtn" data-grp="${esc(g)}" aria-expanded="${open}"><span aria-hidden="true">${open?'▾':'▸'}</span>${esc(t(g))}<span class="cnt">${part.length}</span></button></td></tr>`;
     if(!open)return;
     if(g!=='Корма'){html+=part.map(row).join('');visible.push(...part.map(it=>it.id));return}
     BRANDS.forEach(b=>{
@@ -155,9 +157,9 @@ function renderPrice(){
       html+=`<tr class="sub"><td colspan="6"><button type="button" class="subbtn" data-sub="${esc(key)}" aria-expanded="${subOpen}"><span aria-hidden="true">${subOpen?'▾':'▸'}</span>${esc(t(b))}<span class="cnt">${inB.length}</span></button></td></tr>`;
       if(!subOpen)return;
       SPECIES.forEach(sp=>{
-        const rows=inB.filter(it=>foodSpecies(it)===sp);if(!rows.length)return;
+        const rows=inB.filter(it=>foodSpecies(it)===sp);if(!rows.length&&(sp==='Не указано'||!inB.some(it=>foodSpecies(it)==='Не указано')))return;
         const k2=key+'·'+sp,o2=isOpenP(k2);
-        html+=`<tr class="sub"><td colspan="6"><button type="button" class="subbtn sub2" data-sub="${esc(k2)}" aria-expanded="${o2}"><span aria-hidden="true">${o2?'▾':'▸'}</span>${esc(t(sp))}<span class="cnt">${rows.length}</span></button></td></tr>`;
+        html+=`<tr class="sub${sp==='Не указано'?'':' droptg'}"${sp==='Не указано'?'':` data-drop="${sp==='Кошки'?'cat':'dog'}"`}><td colspan="6"><button type="button" class="subbtn sub2" data-sub="${esc(k2)}" aria-expanded="${o2}"><span aria-hidden="true">${o2?'▾':'▸'}</span>${esc(t(sp))}<span class="cnt">${rows.length}</span></button></td></tr>`;
         if(o2){html+=rows.map(row).join('');visible.push(...rows.map(it=>it.id))}
       });
     });
@@ -173,7 +175,29 @@ $('priceBody').onclick=e=>{
   const key=b.dataset.grp||b.dataset.sub;
   if(key){if(priceQ)return;priceTog.has(key)?priceTog.delete(key):priceTog.add(key);renderPrice();return}
   if(b.dataset.ed)openEdit(b.dataset.ed);
+  if(b.dataset.sp)setSpecies(b.dataset.id,b.dataset.sp);
 };
+async function setSpecies(id,sp){
+  const it=items[id];if(!it)return;
+  if(!('species' in it)){toast(t('Нужно добавить в базу поле «вид животного» — одна строка SQL, она есть в update-v2.sql'),{err:true,ms:8000});return}
+  const prev=it.species||'';
+  try{await setField(id,{species:sp,...(grpOf(it)!=='Корма'?{grp:'Корма'}:{})});renderPrice();toast(nm(it)+' → '+t(sp==='cat'?'Кошки':'Собаки'),{acts:[{label:t('Отменить'),fn:async()=>{await setField(id,{species:prev});renderPrice()}}]})}
+  catch(e){fail('Не удалось сохранить',e)}
+}
+let dragId=null;
+$('priceBody').addEventListener('dragstart',e=>{const tr=e.target.closest('tr.dragrow');if(!tr)return;dragId=tr.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(_){}tr.classList.add('dragging');$('priceBody').classList.add('dragmode')});
+$('priceBody').addEventListener('dragend',e=>{dragId=null;$('priceBody').classList.remove('dragmode');document.querySelectorAll('#priceBody .dragging,#priceBody .over').forEach(x=>x.classList.remove('dragging','over'))});
+$('priceBody').addEventListener('dragover',e=>{const d=e.target.closest('tr[data-drop],tr[data-dropg]');if(!d||!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('#priceBody .over').forEach(x=>x!==d&&x.classList.remove('over'));d.classList.add('over')});
+$('priceBody').addEventListener('dragleave',e=>{const d=e.target.closest('tr[data-drop],tr[data-dropg]');if(d&&!d.contains(e.relatedTarget))d.classList.remove('over')});
+$('priceBody').addEventListener('drop',e=>{const d=e.target.closest('tr[data-drop],tr[data-dropg]');if(!d||!dragId)return;e.preventDefault();const id=dragId;dragId=null;if(d.dataset.dropg)setGroup(id,d.dataset.dropg);else setSpecies(id,d.dataset.drop)});
+async function setGroup(id,g){
+  const it=items[id];if(!it||grpOf(it)===g)return;
+  const prev={grp:it.grp,...('species' in it?{species:it.species||''}:{})};
+  const patch={grp:g};
+  if('species' in it){if(g!=='Корма'&&isFood(it))patch.species='-';else if(g==='Корма'&&it.species==='-')patch.species='';}
+  try{await setField(id,patch);renderView();toast(nm(it)+' → '+t(g),{acts:[{label:t('Отменить'),fn:async()=>{await setField(id,prev);renderView()}}]})}
+  catch(e){fail('Не удалось сохранить',e)}
+}
 $('priceBody').onchange=async e=>{
   if(e.target.dataset.ck){onPick(e,$('ckPrice'),$('delPrice'),()=>priceIds);return}
   const inp=e.target;if(!inp.dataset.k)return;

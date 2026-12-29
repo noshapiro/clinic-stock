@@ -213,6 +213,7 @@ function openEdit(id){
   $('ePer').value=cur.per_pack||1;$('eUnit').value=cur.unit||'';$('ePacks').value=r2(packsOf(cur));$('eQty').value=r2(cur.qty);
   $('eMin').value=cur.min_packs||'';$('eBuy').value=cur.buy_price??'';$('eSell').value=cur.sell_price??'';
   $('eSup').value=cur.supplier||'';$('eBar').value=cur.barcode||'';
+  $('eSp').value=cur.species==='-'?'':(cur.species||'');$('eSpL').hidden=!('species' in cur);
   $('eSup').disabled=$('eBar').disabled=!hasV2;
   $('eSell').disabled=!isAdmin;$('eSellNote').hidden=isAdmin;
   $('dlg').hidden=false;$('eName').focus();
@@ -225,7 +226,7 @@ $('eQty').oninput=()=>{const q=num($('eQty').value);if(q!=null)$('ePacks').value
 $('ePer').oninput=$('ePacks').oninput;
 $('eSave').onclick=async()=>{
   if(!cur)return;const prev={...cur};
-  const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:$('eUnit').value.trim(),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim()};
+  const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:$('eUnit').value.trim(),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
   closeDlg();
   try{await saveItem(it);const u=pushUndo(t('изменение')+' «'+nm(it)+'»',{prev});toast(t('Сохранено')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});if(drawerId===it.id)renderDrawer()}
   catch(e){fail('Не удалось сохранить',e)}
@@ -356,8 +357,10 @@ function renderCount(){
   $('cSub').textContent=lastCount?t('Последняя: {d}',{d:fmtD(String(lastCount).slice(0,10))}):t('Пересчитайте, что лежит на полках — остатки исправятся сами');
   $('cList').innerHTML=rows.map(it=>{
     const f=cFacts[it.id]||{},p=factPcs(it),d=p==null?null:r2(p-it.qty),per=it.per_pack>1,pk=f.pk!=null?f.pk:per;
-    return `<div class="crow ${p==null?'':d?'diff':'same'}" data-cid="${esc(it.id)}">
-      <div class="nm"><b style="display:block">${esc(nm(it))}</b><span class="muted small">${esc(t('в системе'))} ${qtyTxt(it,false)}</span></div>
+    return `<div class="crow ${p==null?(f.m==='low'?'mlow':f.m==='ok'?'same':''):d?'diff':'same'}" data-cid="${esc(it.id)}">
+      <div class="nm"><b dir="auto" style="display:block;text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(t('в системе'))} ${qtyTxt(it,false)}</span></div>
+      <div class="nmen" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</div>
+      <div class="mk" role="group" aria-label="${esc(t('Отметка'))}"><button type="button" class="mk-ok" data-mk="ok" data-id="${esc(it.id)}" aria-pressed="${f.m==='ok'}" title="${esc(t('Есть достаточно'))}" aria-label="${esc(t('Есть достаточно'))}">✓</button><button type="button" class="mk-low" data-mk="low" data-id="${esc(it.id)}" aria-pressed="${f.m==='low'}" title="${esc(t('Заканчивается'))}" aria-label="${esc(t('Заканчивается'))}">↓</button></div>
       ${p==null?'':`<span class="chip ${d?'c-amber':'c-ok'}">${d?(d>0?'+':'')+fmtN(d)+' '+esc(uL(it.unit)):esc(t('совпало'))}</span>`}
       <input data-cf="${esc(it.id)}" type="number" min="0" step="any" inputmode="decimal" value="${esc(f.v??'')}" placeholder="—" aria-label="${esc(t('Фактическое количество'))}">
       ${per?`<button class="unit" data-cu="${esc(it.id)}">${pk?PK():esc(uL(it.unit))}</button>`:`<span class="muted small" style="min-width:40px">${esc(uL(it.unit))}</span>`}
@@ -366,10 +369,10 @@ function renderCount(){
 }
 function updCount(){
   const rows=cItems();let done=0,diff=0;
-  rows.forEach(it=>{const p=factPcs(it);if(p!=null){done++;if(r2(p-it.qty))diff++}});
+  let low=0;rows.forEach(it=>{const p=factPcs(it),m=(cFacts[it.id]||{}).m;if(m==='low')low++;if(p!=null||m){done++;if(p!=null&&r2(p-it.qty))diff++}});
   $('cProg').textContent=t('Пересчитано {a} из {b}',{a:done,b:rows.length});
   $('cBar').style.width=(rows.length?done/rows.length*100:0)+'%';
-  $('cSum').textContent=done?t('{n} расхождений · остатки обновятся после сохранения',{n:diff}):t('Впишите, сколько фактически лежит на полке');
+  $('cSum').textContent=done?t('{n} расхождений · остатки обновятся после сохранения',{n:diff})+(low?' · '+t('{n} заканчивается → в список к заказу',{n:low}):''):t('Отметьте ✓ или ↓ или впишите, сколько лежит на полке');
   $('cSave').disabled=!done;
 }
 $('cChips').onclick=e=>{const b=e.target.closest('[data-cg]');if(!b)return;cGroup=b.dataset.cg;renderCount()};
@@ -378,20 +381,23 @@ $('cList').addEventListener('input',e=>{const id=e.target.dataset.cf;if(!id)retu
   row.className='crow '+(p==null?'':d?'diff':'same');
   let ch=row.querySelector('.chip');if(p==null){if(ch)ch.remove()}else{if(!ch){ch=document.createElement('span');row.insertBefore(ch,e.target)}ch.className='chip '+(d?'c-amber':'c-ok');ch.textContent=d?(d>0?'+':'')+fmtN(d)+' '+uL(it.unit):t('совпало')}
   updCount()});
-$('cList').onclick=e=>{const b=e.target.closest('[data-cu]');if(!b)return;const it=items[b.dataset.cu];const f=cFacts[it.id]||{pk:true};f.pk=!(f.pk!=null?f.pk:true);cFacts[it.id]=f;saveFacts();renderCount()};
+$('cList').onclick=e=>{const k=e.target.closest('[data-mk]');if(k){const id=k.dataset.id,f=cFacts[id]||{pk:items[id].per_pack>1};f.m=f.m===k.dataset.mk?'':k.dataset.mk;cFacts[id]=f;saveFacts();renderCount();return}
+  const b=e.target.closest('[data-cu]');if(!b)return;const it=items[b.dataset.cu];const f=cFacts[it.id]||{pk:true};f.pk=!(f.pk!=null?f.pk:true);cFacts[it.id]=f;saveFacts();renderCount()};
 $('cReset').onclick=()=>{cFacts={};saveFacts();renderCount()};
 $('cSave').onclick=async()=>{
   const rows=cItems();const ch=[];let done=0;
-  rows.forEach(it=>{const p=factPcs(it);if(p==null)return;done++;const d=r2(p-it.qty);if(d)ch.push({id:it.id,delta:d})});
+  const lows=[];let oks=0;
+  rows.forEach(it=>{const p=factPcs(it),m=(cFacts[it.id]||{}).m;if(m==='low')lows.push(it);if(m==='ok')oks++;if(p==null&&!m)return;done++;if(p==null)return;const d=r2(p-it.qty);if(d)ch.push({id:it.id,delta:d})});
   if(!done)return;
   $('cSave').disabled=true;
   const label=cGroup==='all'?t('Все'):t(cGroup);
   try{
     for(const c of ch)await move(c.id,c.delta,'count','',t('Инвентаризация')+': '+label);
-    if(hasV2)await sb.from('movements').insert({kind:'count',item_name:'',note:t('{g} · {n} поз. · {m} расхождений',{g:label,n:done,m:ch.length}),by_email:me,delta:0});
+    if(hasV2)for(const it of lows){try{await setField(it.id,{order_qty:suggest(it)})}catch(_){}}
+    if(hasV2)await sb.from('movements').insert({kind:'count',item_name:'',note:t('{g} · {n} поз. · {m} расхождений',{g:label,n:done,m:ch.length})+(oks?' · ✓ '+oks:'')+(lows.length?' · ↓ '+lows.map(nm).join(', '):''),by_email:me,delta:0});
     cFacts={};saveFacts();
     const u=ch.length?pushUndo(t('инвентаризация')+' · '+label,{many:ch}):null;
-    toast(t('Пересчёт сохранён: {n} поз., {m} расхождений',{n:done,m:ch.length}),u?{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]}:{});
+    toast(t('Пересчёт сохранён: {n} поз., {m} расхождений',{n:done,m:ch.length})+(lows.length&&hasV2?' · '+t('{n} заканчивается → в список к заказу',{n:lows.length}):''),u?{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]}:{});
     await loadAll();
   }catch(e){fail('Не удалось сохранить',e)}
   $('cSave').disabled=false;
