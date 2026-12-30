@@ -235,6 +235,9 @@ const isLow=it=>it.min_packs>0&&packsOf(it)<it.min_packs;
 /* «только мехирон»: строки цен (например, цена по дозе) — не складские позиции */
 let TIERS=new Set();
 const isTier=it=>!!it&&TIERS.has(it.id);
+let NOSELL=new Set();
+const noSell=it=>!!it&&NOSELL.has(it.id);
+async function setNoSell(ids,on){const s=new Set(NOSELL);ids.forEach(id=>on?s.add(id):s.delete(id));await metaSave({__noSell:[...s]});NOSELL=s;if(typeof bumpGen==='function')bumpGen()}
 const inStock=it=>!!it&&!isTier(it);
 const noOrder=it=>it.order_qty===0;
 const bOf=id=>batches.filter(b=>b.item_id===id&&+b.qty>0).sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||String(a.created_at).localeCompare(String(b.created_at)));

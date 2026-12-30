@@ -67,8 +67,8 @@ function checkIssues(){
   });
   /* мехирон */
   st.forEach(it=>{
-    if(it.sell_price==null&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
-      S.price.push({its:tw?[it,tw]:[it],txt:tw?t('Нет цены для пациента. Похоже, это та же позиция, что «{n}» — там цена {p} ₪',{n:nm(tw),p:fmtN(tw.sell_price)}):t('Есть на складе, но нет цены для пациента'),
+    if(it.sell_price==null&&!noSell(it)&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
+      S.price.push({ns:1,its:tw?[it,tw]:[it],txt:tw?t('Нет цены для пациента. Похоже, это та же позиция, что «{n}» — там цена {p} ₪',{n:nm(tw),p:fmtN(tw.sell_price)}):t('Есть на складе, но нет цены для пациента'),
         fix:tw&&isAdmin?{l:t('Объединить с «{n}» (цена сохранится)',{n:nm(tw)}),f:()=>mergePair(tw.id,it.id)}:null})}
     else if(it.sell_price!=null&&it.buy_price!=null&&+it.sell_price<+it.buy_price)S.price.push({its:[it],txt:t('Цена для пациента ₪{s} ниже закупки ₪{b}',{s:fmtM(it.sell_price),b:fmtM(it.buy_price)})});
     if(it.sell_unit!=null&&it.sell_price!=null&&it.per_pack>1&&+it.sell_unit*it.per_pack<+it.sell_price*0.5)S.price.push({its:[it],txt:t('Цена за штуку × {n} заметно меньше цены за упаковку — проверьте',{n:fmtN(it.per_pack)})});
@@ -93,12 +93,12 @@ function renderCheck(){
   $('chkBody').innerHTML=CHECK_SECS.filter(([k])=>S[k].length).map(([k,l])=>{
     const list=S[k],fixable=list.filter(x=>x.fix&&x.fix.f).length,open=checkOpen[k];
     return `<div class="card chksec" id="chk-${k}"><div class="chk-h"><b>${esc(t(l))}</b><span class="muted small">${list.length}</span>
-      ${k==='price'&&isAdmin&&S.price.some(x=>x.its[0].sell_price==null)?`<button class="p" data-bulkprice>₪ ${esc(t('Ввести цены списком ({n})',{n:S.price.filter(x=>x.its[0].sell_price==null).length}))}</button>`:''}
+      ${k==='price'&&isAdmin&&S.price.some(x=>x.ns)?`<button class="p" data-bulkprice>₪ ${esc(t('Ввести цены списком ({n})',{n:S.price.filter(x=>x.ns).length}))}</button>`:''}
       ${fixable>1&&k!=='lists'&&k!=='dup'&&!chkShowIgn?`<button class="${k==='miss'?'p':'s'}" data-chall="${k}">${esc(k==='miss'?t('Добавить все на склад ({n})',{n:fixable}):t('Исправить все ({n})',{n:fixable}))}</button>`:''}</div>${k==='miss'?`<p class="small muted" style="margin:0 0 6px">${esc(t('Эти позиции есть в списках обхода, но их нет на складе. Добавьте их — они появятся на складе, в мехироне и сводной таблице с остатком 0. Если какая-то из них уже есть на складе под другим названием, нажмите «Другая позиция…» и свяжите вместо добавления.'))}</p>`:''}
       ${list.slice(0,open?999:8).map((x,i)=>`<div class="chk-r">
         <div style="min-width:0;flex:1 1 280px">${x.pick?`<div class="small" style="margin-bottom:4px"><b>${esc(t('Строка списка'))}:</b> <span dir="auto">${esc(x.row.he)}</span> <span class="muted">· ${esc(x.row.en)}</span></div>`+x.its.map(it=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="checkbox" data-lbc value="${esc(it.id)}"> <span><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''} <span class="muted small">(${qtyTxt(it,false)})</span></span></label>`).join(''):x.its.map(it=>`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''}</button>`).join('<br>')||''}
           <div class="small ${x.fix?'amb':'muted'}">${esc(x.txt)}</div></div>
-        <span class="chk-acts">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.pick&&isAdmin?`<button class="s pri" data-chbind="${k}:${i}">${esc(t('Связать'))}</button>`:''}${x.row&&isAdmin?`<button class="s" data-chpick="${k}:${i}">${esc(t('Другая позиция…'))}</button>`:''}${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}${k==='lists'||k==='miss'?'':`<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}`}</span></div>`).join('')}
+        <span class="chk-acts">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.pick&&isAdmin?`<button class="s pri" data-chbind="${k}:${i}">${esc(t('Связать'))}</button>`:''}${x.row&&isAdmin?`<button class="s" data-chpick="${k}:${i}">${esc(t('Другая позиция…'))}</button>`:''}${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}${x.ns&&isAdmin?`<button class="s" data-chns="${k}:${i}" title="${esc(t('Не продаём пациентам — в мехироне будет прочерк'))}">⊘ ${esc(t('Не продаём'))}</button>`:''}${k==='lists'||k==='miss'?'':`<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}`}</span></div>`).join('')}
       ${list.length>8?`<button class="astext" data-chmore="${k}">${esc(t(open?'Свернуть':'Показать все ({n})',{n:list.length}))}</button>`:''}</div>`}).join('');
 }
 $('chkBody').addEventListener('click',async e=>{
@@ -117,6 +117,8 @@ $('chkBody').addEventListener('click',async e=>{
   const ok=e.target.closest('[data-chok],[data-chun]');if(ok){const [k,i]=(ok.dataset.chok||ok.dataset.chun).split(':'),key=chkKey(k,checkData[k][+i]);
     if(ok.dataset.chok){chkIgn.add(key);chkSaveIgn();renderCheck();toast(t('Подсказка убрана'),{acts:[{label:t('Отменить'),fn:()=>{chkIgn.delete(key);chkSaveIgn();renderCheck()}}]})}
     else{chkIgn.delete(key);chkSaveIgn();renderCheck()}return}
+  const ns=e.target.closest('[data-chns]');if(ns){const [k,i]=ns.dataset.chns.split(':'),it=checkData[k][+i].its[0];ns.disabled=true;
+    try{await setNoSell([it.id],true);renderCheck();toast(t('Не продаём')+': '+nm(it),{acts:[{label:t('Отменить'),fn:async()=>{await setNoSell([it.id],false);renderCheck()}}]})}catch(err){fail('Не удалось',err);ns.disabled=false}return}
   const m=e.target.closest('[data-chmore]');if(m){checkOpen[m.dataset.chmore]=!checkOpen[m.dataset.chmore];renderCheck();return}
   const f=e.target.closest('[data-chf]'),a=e.target.closest('[data-chall]');
   if(!f&&!a)return;
@@ -136,7 +138,7 @@ $('chkSum').addEventListener('click',e=>{if(e.target.closest('[data-chign]')){ch
 /* ===== Массовый ввод цен для пациента ===== */
 let bpIds=[],bpEdits={};
 function openBulkPrice(){
-  bpIds=(checkData&&checkData.price||[]).map(x=>x.its[0]).filter(it=>it&&it.sell_price==null).sort((a,b)=>grpIdx(a.grp)-grpIdx(b.grp)||byNameU(a,b)).map(it=>it.id);
+  bpIds=(checkData&&checkData.price||[]).map(x=>x.its[0]).filter(it=>it&&it.sell_price==null&&!noSell(it)).sort((a,b)=>grpIdx(a.grp)-grpIdx(b.grp)||byNameU(a,b)).map(it=>it.id);
   bpEdits={};$('bpQ').value='';renderBulkPrice();$('bpDlg').hidden=false;setTimeout(()=>{const f=$('bpBody').querySelector('input');if(f)f.focus()},50);
 }
 function renderBulkPrice(){
@@ -147,7 +149,7 @@ function renderBulkPrice(){
     <td class="small">${esc(gL(it.grp))}</td>
     <td class="n small">${it.buy_price!=null?fmtN(it.buy_price):'—'}</td>
     <td class="n"><input data-bpk="sell_price" inputmode="decimal" value="${e.sell_price??''}" placeholder="₪" style="width:90px"></td>
-    <td class="n">${hasU&&'sell_unit' in it?`<input data-bpk="sell_unit" inputmode="decimal" value="${e.sell_unit??(it.sell_unit??'')}" placeholder="₪" style="width:90px">`:'—'}</td></tr>`}).join('')||`<tr><td colspan="5" class="empty">${esc(t('Ничего не найдено'))}</td></tr>`;
+    <td class="n">${hasU&&'sell_unit' in it?`<input data-bpk="sell_unit" inputmode="decimal" value="${e.sell_unit??(it.sell_unit??'')}" placeholder="₪" style="width:90px">`:'—'}</td><td><button class="s" data-bpns="${esc(it.id)}" title="${esc(t('Не продаём пациентам'))}">⊘ ${esc(t('Не продаём'))}</button></td></tr>`}).join('')||`<tr><td colspan="6" class="empty">${esc(t('Ничего не найдено'))}</td></tr>`;
   const n=Object.values(bpEdits).filter(e=>Object.values(e).some(v=>v!==''&&v!=null)).length;
   $('bpN').textContent=t('позиций: {a} · заполнено: {b}',{a:bpIds.length,b:n});$('bpSave').textContent=n?t('Сохранить все ({n})',{n}):t('Сохранить все');
 }
@@ -156,6 +158,7 @@ document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest
 document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.closest('[data-bpk]');if(!i||e.key!=='Enter')return;e.preventDefault();const all=[...$('bpBody').querySelectorAll('[data-bpk="'+i.dataset.bpk+'"]')],k=all.indexOf(i);if(all[k+1])all[k+1].focus()});
 document.addEventListener('click',async e=>{
   if(e.target.closest('[data-bulkprice]'))return openBulkPrice();
+  const bn=e.target.closest('[data-bpns]');if(bn){const id=bn.dataset.bpns;bn.disabled=true;try{await setNoSell([id],true);bpIds=bpIds.filter(x=>x!==id);delete bpEdits[id];renderBulkPrice();toast(t('Не продаём')+': '+nm(items[id]))}catch(err){fail('Не удалось',err);bn.disabled=false}return}
   if(e.target.closest('#bpClose')||e.target.id==='bpDlg'){if(Object.keys(bpEdits).length&&!confirm(t('Закрыть без сохранения?')))return;$('bpDlg').hidden=true;return}
   if(!e.target.closest('#bpSave'))return;
   const todo=[];let bad=0;

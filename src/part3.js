@@ -161,7 +161,7 @@ function renderDrawer(){
   <div class="dtiles">
     <div><span class="muted small">${esc(t('Остаток'))}</span><b>${per||bagW(it)?fmtN(packsOf(it))+' '+PK():fmtN(it.qty)+' '+esc(u)}</b><span class="muted small">${bagW(it)?fmtN(it.qty)+' '+esc(u)+' · '+t('по {n}',{n:fmtN(bagW(it))})+(it.min_packs?' · '+t('мин.')+' '+fmtN(it.min_packs):''):per?fmtN(it.qty)+' '+esc(u)+' · '+t('по {n}',{n:fmtN(it.per_pack)}):(it.min_packs?t('мин.')+' '+fmtN(it.min_packs):'')}</span></div>
     <div><span class="muted small">${esc(t('Закупка'))}</span><b>${it.buy_price!=null?'₪ '+fmtP(it.buy_price):'—'}</b><span class="muted small">${esc(t('за упаковку'))}</span></div>
-    <div><span class="muted small">${esc(t('Пациенту'))}</span><b>${it.sell_price!=null?'₪ '+fmtP(it.sell_price):'—'}</b><span class="muted small">${esc(t('за упаковку'))}${it.sell_unit!=null?' · ₪ '+fmtP(it.sell_unit)+' '+esc(t('за'))+' '+esc(uL(it.unit)):''}</span></div>
+    <div><span class="muted small">${esc(t('Пациенту'))}</span><b>${noSell(it)?'—':it.sell_price!=null?'₪ '+fmtP(it.sell_price):'—'}</b><span class="muted small">${noSell(it)?esc(t('не продаём')):esc(t('за упаковку'))+(it.sell_unit!=null?' · ₪ '+fmtP(it.sell_unit)+' '+esc(t('за'))+' '+esc(uL(it.unit)):'')}</span></div>
   </div>
   ${isLow(it)?`<div class="chip c-warn" style="align-self:flex-start">${esc(t('Ниже минимума'))} (${fmtN(it.min_packs)} ${PK()})</div>`:''}
   ${it.ordered_at?`<div class="chip c-acc" style="align-self:flex-start">${esc(t('заказано'))} ${fmtD(it.ordered_at.slice(0,10))}</div>`:''}
@@ -172,6 +172,7 @@ function renderDrawer(){
     ${hasV2&&!inOrder(it)?`<button data-dw="ord">${esc(t('В заказ'))}</button>`:''}
     ${isAdmin?`<button data-dw="delall" style="color:var(--warn)" title="${esc(t('Препарат больше не выпускается: удалить со склада, из мехирона, сводной таблицы и списков обхода'))}">🗑 ${esc(t('Удалить отовсюду'))}</button>`:''}
     ${isAdmin?`<button data-dw="tier" title="${esc(t('Строка цены (например, цена за дозу): видна только в мехироне, не на складе и не в обходе'))}">${isTier(it)?'↺ '+esc(t('Вернуть на склад')):'₪ '+esc(t('Только мехирон'))}</button>`:''}
+    ${isAdmin?(noSell(it)?`<button data-dw="sellon">₪ ${esc(t('Продаём пациентам'))}</button>`:`<button data-dw="selloff" title="${esc(t('Не продаём пациентам — в мехироне будет прочерк'))}">⊘ ${esc(t('Не продаём'))}</button>`):''}
     ${hasV2?(noOrder(it)?`<button data-dw="reord" title="${esc(t('Снова предлагать к заказу, когда остаток ниже минимума'))}">↺ ${esc(t('Снова заказываем'))}</button>`:`<button data-dw="noord" title="${esc(t('Не предлагать к заказу, даже если остаток 0'))}">⊘ ${esc(t('Пока не заказываем'))}</button>`):''}
   </div>
   ${dw.open==='wo'?`<div class="wobox">
@@ -224,6 +225,7 @@ $('drawer').onclick=async e=>{
       const hid=new Set(BINDS.__hiddenRows||[]);ROUNDS.forEach(L=>L.secs.forEach(S=>{S.rows=S.rows.filter(r=>!hid.has(bKey(r)))}));
       closeDrawer();await deleteIds([it.id])}catch(err){fail('Не удалось',err)}return}
   if(a==='tier'){try{const s=new Set(TIERS);s.has(it.id)?s.delete(it.id):s.add(it.id);await metaSave({__tiers:[...s]});TIERS=s;calcListed&&calcListed();toast(s.has(it.id)?t('Только мехирон')+': '+nm(it):t('Вернуть на склад')+': '+nm(it));renderView();renderDrawer()}catch(err){fail('Не удалось',err)}return}
+  if(a==='selloff'||a==='sellon'){try{await setNoSell([it.id],a==='selloff');toast((a==='selloff'?t('Не продаём'):t('Продаём пациентам'))+': '+nm(it));renderView();renderDrawer()}catch(err){fail('Не удалось',err)}return}
   if(a==='noord'||a==='reord'){try{await setField(it.id,{order_qty:a==='noord'?0:null});toast(a==='noord'?t('Не заказываем')+': '+nm(it):t('Снова заказываем')+': '+nm(it));renderView();renderDrawer();buildNav()}catch(err){fail('Не удалось',err)}return}
   if(a==='ord'){try{await setField(it.id,{order_qty:suggest(it)});toast(t('Добавлено в список к заказу'),{acts:[{label:t('Открыть'),fn:()=>{closeDrawer();go('order')}}]});renderView();renderDrawer()}catch(err){fail('Не удалось',err)}return}
   if(a==='woGo'){

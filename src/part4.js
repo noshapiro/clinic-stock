@@ -151,8 +151,8 @@ function renderPrice(){
       <td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button>${isTier(it)?` <span class="chip" style="font-size:11px" title="${esc(t('Строка цены — не складская позиция'))}">₪ ${esc(t('цена'))}</span>`:''}</td>
       <td>${en?esc(en):'<span class="miss">—</span>'}${bySup?`<div class="muted small"><b>${esc(it.supplier?canonSup(it.supplier):t('без поставщика'))}</b></div>`:''}</td>
       <td class="n"><input data-k="buy_price" inputmode="decimal" value="${it.buy_price??''}" placeholder="${esc(t('из накладной'))}" aria-label="${esc(t('Закупка, ₪'))}"></td>
-      <td class="n"><input data-k="sell_price" inputmode="decimal" value="${it.sell_price??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за уп., ₪'))}"${isAdmin?'':' disabled'}></td>
-      <td class="n">${'sell_unit' in it?`<input data-k="sell_unit" inputmode="decimal" value="${it.sell_unit??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за шт., ₪'))}"${isAdmin?'':' disabled'}><div class="muted small" style="text-align:center;margin-top:2px">${esc(t('за'))} ${esc(uL(it.unit))}</div>`:''}</td>
+      ${noSell(it)?`<td class="n" colspan="2" style="text-align:center"><span class="miss" style="font-size:18px">—</span><div class="muted small">${esc(t('не продаём'))}${isAdmin?` · <button class="astext" data-nsoff="${esc(it.id)}">${esc(t('продаём'))}</button>`:''}</div></td>`:`<td class="n"><input data-k="sell_price" inputmode="decimal" value="${it.sell_price??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за уп., ₪'))}"${isAdmin?'':' disabled'}></td>
+      <td class="n">${'sell_unit' in it?`<input data-k="sell_unit" inputmode="decimal" value="${it.sell_unit??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за шт., ₪'))}"${isAdmin?'':' disabled'}><div class="muted small" style="text-align:center;margin-top:2px">${esc(t('за'))} ${esc(uL(it.unit))}</div>`:''}</td>`}
       <td><div style="display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap">${grpOf(it)==='Корма'&&foodSpecies(it)==='Не указано'?`<button class="pill" style="min-height:34px;padding:0 10px" data-sp="cat" data-id="${esc(it.id)}">${esc(t('Кошки'))}</button><button class="pill" style="min-height:34px;padding:0 10px" data-sp="dog" data-id="${esc(it.id)}">${esc(t('Собаки'))}</button>`:''}<button class="s" data-ed="${esc(it.id)}">${esc(t('Изменить'))}</button></div></td>
     </tr>`;
   };
@@ -188,6 +188,7 @@ $('priceBody').onclick=e=>{
   const key=b.dataset.grp||b.dataset.sub;
   if(key){if(priceQ)return;priceTog.has(key)?priceTog.delete(key):priceTog.add(key);renderPrice();return}
   if(b.dataset.ed)openEdit(b.dataset.ed);
+  if(b.dataset.nsoff){const id=b.dataset.nsoff;setNoSell([id],false).then(()=>{renderPrice();toast(t('Продаём пациентам')+': '+nm(items[id]))}).catch(err=>fail('Не удалось',err));return}
   if(b.dataset.sp)setSpecies(b.dataset.id,b.dataset.sp);
 };
 async function setSpecies(id,sp){

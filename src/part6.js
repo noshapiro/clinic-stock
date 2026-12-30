@@ -25,7 +25,7 @@ async function loadBinds(){
   const {data,error}=await sb.from('count_rounds').select('id,marks,kind').eq('kind','bind').limit(1);if(error)return;
   const r=(data||[])[0];bindRowId=r?r.id:null;BINDS=r&&r.marks||{};
   /* отклонённые подсказки — общие для всех устройств */
-  TIERS=new Set(BINDS.__tiers||[]);
+  TIERS=new Set(BINDS.__tiers||[]);NOSELL=new Set(BINDS.__noSell||[]);
   try{(BINDS.__notDup||[]).forEach(k=>notDup.add(k));if(notDup.size>(BINDS.__notDup||[]).length&&isAdmin)metaSave({__notDup:[...notDup]}).catch(()=>{})}catch(_){}
   /* строки списков, убранные вместе с позицией («Удалить отовсюду») */
   applyListEdits();
