@@ -58,6 +58,7 @@ function checkIssues(){
 const CHECK_SECS=[['dup','Дубли'],['lists','Списки инвентаризации'],['names','Названия'],['grp','Категории'],['units','Единицы'],['qty','Остатки и партии'],['price','Мехирон'],['sup','Поставщики']];
 let checkOpen={},checkData=null;
 function renderCheck(){
+  if(typeof renderFixes==='function')renderFixes();
   const S=checkData=checkIssues();
   const total=CHECK_SECS.reduce((a,[k])=>a+S[k].length,0);
   $('chkSum').innerHTML=total?CHECK_SECS.filter(([k])=>S[k].length).map(([k,l])=>`<button class="pill" data-chj="${k}">${esc(t(l))} · ${S[k].length}</button>`).join(''):`<span class="chip c-ok">${esc(t('Всё сходится'))}</span>`;
