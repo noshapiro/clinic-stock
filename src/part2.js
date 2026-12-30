@@ -246,21 +246,22 @@ const IC={
  order:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6.5"/>',
  journal:'<path d="M4 5h16M4 12h16M4 19h10"/>',
  sum:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+ check:'<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
  team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>'
 };
-const VIEWS=[['home','Главная'],['stock','Склад'],['intake','Приход'],['price','Мехирон'],['count','Инвентаризация'],['order','К заказу'],['journal','Журнал'],['sum','Сводная таблица'],['team','Сотрудники']];
-const HASH={home:'',stock:'#stock',intake:'#intake',price:'#mekhiron',count:'#count',order:'#order',journal:'#journal',sum:'#summary',team:'#team'};
+const VIEWS=[['home','Главная'],['stock','Склад'],['intake','Приход'],['price','Мехирон'],['count','Инвентаризация'],['order','К заказу'],['journal','Журнал'],['sum','Сводная таблица'],['check','Проверка данных'],['team','Сотрудники']];
+const HASH={home:'',stock:'#stock',intake:'#intake',price:'#mekhiron',count:'#count',order:'#order',journal:'#journal',sum:'#summary',check:'#check',team:'#team'};
 const ico=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${IC[k]}</svg>`;
 function buildNav(){
   const oc=orderList().length;
-  $('sideNav').innerHTML=VIEWS.filter(v=>v[0]!=='team'||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}</button>`).join('');
-  $('moreList').innerHTML=VIEWS.filter(v=>!['home','stock','price'].includes(v[0])&&(v[0]!=='team'||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}</button>`).join('');
+  $('sideNav').innerHTML=VIEWS.filter(v=>!['team','check'].includes(v[0])||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}</button>`).join('');
+  $('moreList').innerHTML=VIEWS.filter(v=>!['home','stock','price'].includes(v[0])&&(!['team','check'].includes(v[0])||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}</button>`).join('');
   document.querySelectorAll('.bnav [data-go]').forEach(b=>{const k=b.dataset.go;const cur=k===view||(k==='more'&&!['home','stock','price'].includes(view));cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('dotMore').hidden=!oc;
 }
 function go(v){
   if(v==='more'){$('moreMe').textContent=me||'';$('moreW').hidden=false;return}
-  if(v==='team'&&!isAdmin)v='home';
+  if((v==='team'||v==='check')&&!isAdmin)v='home';
   $('moreW').hidden=true;
   view=v;
   document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);
@@ -270,7 +271,7 @@ function go(v){
 $('moreW').onclick=e=>{if(e.target.id==='moreW')$('moreW').hidden=true};
 function renderView(){
   buildNav();
-  ({home:renderHome,stock:renderStock,intake:renderHist,price:renderPrice,count:renderCount,order:renderOrder,journal:renderJournal,sum:renderSum,team:loadTeam}[view]||renderHome)();
+  ({home:renderHome,stock:renderStock,intake:renderHist,price:renderPrice,count:renderCount,order:renderOrder,journal:renderJournal,sum:renderSum,check:renderCheck,team:loadTeam}[view]||renderHome)();
 }
 function viewFromHash(){const h=location.hash;const f=Object.entries(HASH).find(([k,v])=>v&&v===h);return h==='#summary'?'sum':f?f[0]:'home'}
 

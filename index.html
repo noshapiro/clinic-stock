@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=33">
+<link rel="stylesheet" href="app.css?v=34">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -223,6 +223,11 @@
 </div>
 </section>
 <!-- ===== СОТРУДНИКИ ===== -->
+<section data-view="check" hidden>
+<div class="vhead"><div><h1 data-i>Проверка данных</h1><p data-i>Склад, мехирон, инвентаризация и заказ сверяются между собой. Нажмите на название, чтобы открыть позицию.</p></div></div>
+<div class="pills" id="chkSum" style="flex-wrap:wrap"></div>
+<div id="chkBody" style="display:flex;flex-direction:column;gap:14px"></div>
+</section>
 <section data-view="team" hidden>
 <div class="vhead"><div><h1 data-i>Сотрудники</h1><p data-i>Войти в склад могут только эти адреса. Новый сотрудник регистрируется на странице входа с той же почтой.</p></div></div>
 <form class="bar" id="teamForm">
@@ -329,12 +334,12 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=33"></script>
-<script src="app-core.js?v=33"></script>
-<script src="app-views.js?v=33"></script>
-<script src="app-more.js?v=33"></script>
-<script src="app-lists.js?v=33"></script>
-<script src="app-rounds.js?v=33"></script>
-<script src="app-start.js?v=33"></script>
+<script src="i18n-he.js?v=34"></script>
+<script src="app-core.js?v=34"></script>
+<script src="app-views.js?v=34"></script>
+<script src="app-more.js?v=34"></script>
+<script src="app-lists.js?v=34"></script>
+<script src="app-rounds.js?v=34"></script>
+<script src="app-start.js?v=34"></script>
 </body>
 </html>

@@ -235,6 +235,10 @@
   .rb-ml{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto;margin-top:10px;background:#fff;border-radius:10px;padding:8px 10px;border:1px solid var(--line)}
   .rb-ml label{display:flex;gap:6px;align-items:baseline;font-size:14px}
   .rbtns{display:flex;gap:8px}
+  .chksec{padding:12px 16px;display:flex;flex-direction:column;gap:2px}
+  .chk-h{display:flex;gap:10px;align-items:center;padding-bottom:6px}.chk-h .s{margin-inline-start:auto}
+  .chk-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+  .chk-r .astext{text-align:start}
   .recrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
   .recrow.ok{opacity:.7}
   .rr-h{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
@@ -336,6 +340,11 @@
   </section>
 
   <!-- ===== СОТРУДНИКИ ===== -->
+  <section data-view="check" hidden>
+    <div class="vhead"><div><h1 data-i>Проверка данных</h1><p data-i>Склад, мехирон, инвентаризация и заказ сверяются между собой. Нажмите на название, чтобы открыть позицию.</p></div></div>
+    <div class="pills" id="chkSum" style="flex-wrap:wrap"></div>
+    <div id="chkBody" style="display:flex;flex-direction:column;gap:14px"></div>
+  </section>
   <section data-view="team" hidden>
     <div class="vhead"><div><h1 data-i>Сотрудники</h1><p data-i>Войти в склад могут только эти адреса. Новый сотрудник регистрируется на странице входа с той же почтой.</p></div></div>
     <form class="bar" id="teamForm">

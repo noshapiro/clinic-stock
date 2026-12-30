@@ -3,7 +3,7 @@ B='build/';D='dist/'
 shutil.rmtree(D,ignore_errors=True);os.makedirs(D)
 p2=open(B+'part2.js').read();_,rest=p2.split('<script>\n{',1)
 p5=open(B+'part5.js').read();p5_body,_=p5.rsplit('}\n</script>',1)
-files={'app-core.js':rest,'app-views.js':open(B+'part3.js').read(),'app-more.js':open(B+'part4.js').read()+open(B+'match.js').read(),'app-lists.js':open(B+'rounds-data.js').read(),'app-rounds.js':open(B+'part6.js').read(),'app-start.js':p5_body}
+files={'app-core.js':rest,'app-views.js':open(B+'part3.js').read(),'app-more.js':open(B+'part4.js').read()+open(B+'match.js').read(),'app-lists.js':open(B+'rounds-data.js').read(),'app-rounds.js':open(B+'part6.js').read()+open(B+'part7.js').read(),'app-start.js':p5_body}
 for k,v in files.items(): files[k]=re.sub(r'(?<![.\w$])status(?=\s*[=(])','setStatus',v)
 html=open(B+'part1.html').read()+open(B+'part1b.html').read()+open(B+'part1c.html').read()
 css='\n'.join(re.findall(r'<style>(.*?)</style>',html,re.S))
