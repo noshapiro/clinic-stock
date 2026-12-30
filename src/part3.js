@@ -695,7 +695,9 @@ function findDupes0(){
   return out;
 }
 function closeTxt(x,y){if(!x||!y)return false;if(x===y)return true;if(Math.min(x.length,y.length)<10)return false;return lev(x,y)<=(Math.min(x.length,y.length)>=20?2:1)}
+const dietCode=s=>(String(s||'').toLowerCase().match(/\b([a-z])\s?\/\s?d\b/)||[])[1]||'';
 function isDup(a,b){
+  {const ca=dietCode((a.name_en||'')+' '+(a.name||'')),cb=dietCode((b.name_en||'')+' '+(b.name||''));if(ca&&cb&&ca!==cb)return false}
   const fa=a._fold||(a._fold={n:foldName(a.name),h:foldName(a.name_he),e:foldName(a.name_en)}),fb=b._fold||(b._fold={n:foldName(b.name),h:foldName(b.name_he),e:foldName(b.name_en)});
   const na=fa.n,nb=fb.n,ha=fa.h,hb=fb.h,ea=fa.e,eb=fb.e;
   if(ha&&hb&&!closeTxt(ha,hb))return false;
@@ -735,7 +737,7 @@ $('dupList').onclick=async e=>{
   const [keep,drop]=kid?(kid===pr[0].id?[pr[0],pr[1]]:[pr[1],pr[0]]):keepFirst(pr[0],pr[1]);
   bt.disabled=true;
   try{
-    if(bt.dataset.dn!=null){(notDup.add(pairKey(pr[0],pr[1]),bumpGen()));try{localStorage.setItem('notdup',JSON.stringify([...notDup]))}catch(_){}}
+    if(bt.dataset.dn!=null){notDup.add(pairKey(pr[0],pr[1]));bumpGen();try{localStorage.setItem('notdup',JSON.stringify([...notDup]))}catch(_){}if(typeof metaSave==='function')metaSave({__notDup:[...notDup]}).catch(()=>{})}
     else if(bt.dataset.dm!=null){await mergePair(keep.id,drop.id);toast(t('Объединено в «{n}». Вторая позиция убрана.',{n:keep.name}))}
     else{
       const qtyBefore=keep.qty;

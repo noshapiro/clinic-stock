@@ -26,6 +26,7 @@ async function loadBinds(){
   const r=(data||[])[0];bindRowId=r?r.id:null;BINDS=r&&r.marks||{};
   /* отклонённые подсказки — общие для всех устройств */
   TIERS=new Set(BINDS.__tiers||[]);
+  try{(BINDS.__notDup||[]).forEach(k=>notDup.add(k));if(notDup.size>(BINDS.__notDup||[]).length&&isAdmin)metaSave({__notDup:[...notDup]}).catch(()=>{})}catch(_){}
   /* строки списков, убранные вместе с позицией («Удалить отовсюду») */
   applyListEdits();
   try{(BINDS.__chkIgn||[]).forEach(k=>chkIgn.add(k));(BINDS.__fxRej||[]).forEach(k=>fxRej.add(k));
