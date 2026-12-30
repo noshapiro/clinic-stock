@@ -146,6 +146,7 @@ function renderDrawer(){
     <button data-dw="in" style="flex:1">+ ${esc(t('Приход'))}</button>
     <button data-dw="edit">${esc(t('Изменить'))}</button>
     ${hasV2&&!inOrder(it)?`<button data-dw="ord">${esc(t('В заказ'))}</button>`:''}
+    ${isAdmin?`<button data-dw="delall" style="color:var(--warn)" title="${esc(t('Препарат больше не выпускается: удалить со склада, из мехирона, сводной таблицы и списков обхода'))}">🗑 ${esc(t('Удалить отовсюду'))}</button>`:''}
     ${isAdmin?`<button data-dw="tier" title="${esc(t('Строка цены (например, цена за дозу): видна только в мехироне, не на складе и не в обходе'))}">${isTier(it)?'↺ '+esc(t('Вернуть на склад')):'₪ '+esc(t('Только мехирон'))}</button>`:''}
     ${hasV2?(noOrder(it)?`<button data-dw="reord" title="${esc(t('Снова предлагать к заказу, когда остаток ниже минимума'))}">↺ ${esc(t('Снова заказываем'))}</button>`:`<button data-dw="noord" title="${esc(t('Не предлагать к заказу, даже если остаток 0'))}">⊘ ${esc(t('Пока не заказываем'))}</button>`):''}
   </div>
@@ -191,6 +192,12 @@ $('drawer').onclick=async e=>{
   if(a==='wo'||a==='in'){dw.open=dw.open===a?'':a;renderDrawer();return}
   if(a==='edit'){openEdit(it.id);return}
   if(a==='bind'){openScan('bind',it.id);return}
+  if(a==='delall'){
+    const rows=[];ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>{if(!r.ns&&rowMatches(r).length===1&&rowMatches(r)[0].id===it.id&&!rows.some(x=>bKey(x)===bKey(r)))rows.push(r)})));
+    if(!confirm(t('Удалить «{n}» отовсюду?',{n:nm(it)})+'\n\n'+t('Позиция исчезнет со склада, из мехирона и сводной таблицы.')+(rows.length?'\n'+t('Из списков обхода уберутся строки: {r}',{r:rows.map(r=>r.he).join(', ')}):'')+(it.qty>0?'\n\n⚠ '+t('На складе ещё есть остаток: {q}',{q:qtyTxt(it,false)}):'')))return;
+    try{if(rows.length)await metaSave({__hiddenRows:[...new Set([...(BINDS.__hiddenRows||[]),...rows.map(bKey)])]});
+      const hid=new Set(BINDS.__hiddenRows||[]);ROUNDS.forEach(L=>L.secs.forEach(S=>{S.rows=S.rows.filter(r=>!hid.has(bKey(r)))}));
+      closeDrawer();await deleteIds([it.id])}catch(err){fail('Не удалось',err)}return}
   if(a==='tier'){try{const s=new Set(TIERS);s.has(it.id)?s.delete(it.id):s.add(it.id);await metaSave({__tiers:[...s]});TIERS=s;calcListed&&calcListed();toast(s.has(it.id)?t('Только мехирон')+': '+nm(it):t('Вернуть на склад')+': '+nm(it));renderView();renderDrawer()}catch(err){fail('Не удалось',err)}return}
   if(a==='noord'||a==='reord'){try{await setField(it.id,{order_qty:a==='noord'?0:null});toast(a==='noord'?t('Не заказываем')+': '+nm(it):t('Снова заказываем')+': '+nm(it));renderView();renderDrawer();buildNav()}catch(err){fail('Не удалось',err)}return}
   if(a==='ord'){try{await setField(it.id,{order_qty:suggest(it)});toast(t('Добавлено в список к заказу'),{acts:[{label:t('Открыть'),fn:()=>{closeDrawer();go('order')}}]});renderView();renderDrawer()}catch(err){fail('Не удалось',err)}return}

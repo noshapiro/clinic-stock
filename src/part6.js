@@ -18,6 +18,8 @@ async function loadBinds(){
   const r=(data||[])[0];bindRowId=r?r.id:null;BINDS=r&&r.marks||{};
   /* отклонённые подсказки — общие для всех устройств */
   TIERS=new Set(BINDS.__tiers||[]);
+  /* строки списков, убранные вместе с позицией («Удалить отовсюду») */
+  const hid=new Set(BINDS.__hiddenRows||[]);if(hid.size)ROUNDS.forEach(L=>L.secs.forEach(S=>{S.rows=S.rows.filter(r=>!hid.has(bKey(r)))}));
   try{(BINDS.__chkIgn||[]).forEach(k=>chkIgn.add(k));(BINDS.__fxRej||[]).forEach(k=>fxRej.add(k));
     if(chkIgn.size>(BINDS.__chkIgn||[]).length||fxRej.size>(BINDS.__fxRej||[]).length)metaSave({__chkIgn:[...chkIgn],__fxRej:[...fxRej]}).catch(()=>{})}catch(_){}
 }

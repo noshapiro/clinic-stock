@@ -267,7 +267,6 @@ Mo={'vac':[
  ('Цефазолин','צפזולין','Cefazolin',I,'cefazol|צפזול',0),
  ('Террамицин спрей','ספריי טרמיצין','Terramycin spray',M,'terramycin|טרמיצין & spray|ספריי|aerosol',0),
 ],'drug':[
- ('Calmatonin','קלמטונין','Calmatonin',P,'calmatonin|קלמטונין',0),
  ('Витаминный комплекс инъекционный','קומפלקס ויטמינים לזריקה','Vitamin complex injection',I,'complex|קומפלקס & vit|ויטמ',0),
  ('Endofer','אנדופר','Endofer',P,'endofer|אנדופר',0),
  ('Essential 6','Essential 6','Essential 6',K,'essential ?6',0),
