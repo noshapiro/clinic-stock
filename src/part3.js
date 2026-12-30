@@ -308,6 +308,8 @@ async function openScan(m,id){
   $('scanHint').textContent=t(bindId?'Наведите камеру на штрихкод этой упаковки':'Наведите камеру на штрихкод упаковки');
   $('scanRes').hidden=true;$('scanCode').value='';
   $('scanW').hidden=false;$('moreW').hidden=true;document.body.classList.add('scanning');
+  const inv=scanMode==='inv';$('scanInv').hidden=!inv;$('reader').hidden=inv;$('scanHint').hidden=inv;$('scanManual').hidden=inv;
+  if(inv){try{if(scanner&&scanner.isScanning)await scanner.stop()}catch(_){}return}
   try{
     await loadScript(H5);
     if(!scanner)scanner=new Html5Qrcode('reader',{verbose:false});
@@ -316,7 +318,7 @@ async function openScan(m,id){
 }
 async function closeScan(){$('scanW').hidden=true;document.body.classList.remove('scanning');bindId=null;try{if(scanner&&scanner.isScanning)await scanner.stop()}catch(_){}}
 $('scanClose').onclick=closeScan;
-$('scanMode').onclick=e=>{const b=e.target.closest('[data-sm]');if(!b)return;scanMode=b.dataset.sm;document.querySelectorAll('#scanMode [data-sm]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(scanItem)showScanRes(scanItem.id)};
+$('scanMode').onclick=e=>{const b=e.target.closest('[data-sm]');if(!b)return;if(b.dataset.sm==='inv'||scanMode==='inv'){openScan(b.dataset.sm);return}scanMode=b.dataset.sm;document.querySelectorAll('#scanMode [data-sm]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(scanItem)showScanRes(scanItem.id)};
 $('scanManual').onsubmit=e=>{e.preventDefault();const v=$('scanCode').value.trim();if(v)onCode(v,true)};
 function pauseScan(){try{if(scanner&&scanner.isScanning)scanner.pause(true)}catch(_){}}
 function resumeScan(){$('scanRes').hidden=true;scanItem=null;try{if(scanner&&scanner.getState&&scanner.getState()===3)scanner.resume()}catch(_){}}
@@ -759,3 +761,6 @@ $('stPrint').onclick=()=>{
 };
 
 document.addEventListener('click',e=>{if(e.target.closest('[data-newitem]'))openNew(view==='stock'&&stockFilter&&GROUPS.includes(stockFilter)?stockFilter:null)});
+
+$('invCam').onclick=()=>{closeScan();go('intake');$('cam').click()};
+$('invFile').onclick=()=>{closeScan();go('intake');$('file').click()};

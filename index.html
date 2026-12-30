@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=82">
+<link rel="stylesheet" href="app.css?v=83">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -253,7 +253,7 @@
 <nav class="bnav" aria-label="Разделы">
 <button data-go="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-i>Главная</span><i class="dot" id="dotHome" hidden></i></button>
 <button data-go="stock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span data-i>Склад</span></button>
-<button class="scanb" data-scan="out" data-ia="Сканировать" aria-label="Сканировать"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
+<button class="scanb" data-scan="inv" data-ia="Сканировать" aria-label="Сканировать"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
 <button data-go="price"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-i>Мехирон</span></button>
 <button data-go="more" id="moreBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span data-i>Ещё</span><i class="dot" id="dotMore" hidden></i></button>
 </nav>
@@ -360,8 +360,14 @@
 <div id="scanW" hidden role="dialog" aria-modal="true" aria-label="Сканер">
 <div id="scanTop">
 <button class="rb" id="scanClose" data-ia="Закрыть" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-<div id="scanMode" role="group" aria-label="Режим"><button data-sm="out" data-i>Списание</button><button data-sm="in" data-i>Приход</button><button data-sm="count" data-i>Пересчёт</button></div>
+<div id="scanMode" role="group" aria-label="Режим"><button data-sm="inv" data-i>Накладная</button><button data-sm="out" data-i>Списание</button><button data-sm="in" data-i>Приход</button><button data-sm="count" data-i>Пересчёт</button></div>
 <span style="width:44px"></span>
+</div>
+<div id="scanInv" hidden style="display:flex;flex-direction:column;gap:12px;align-items:stretch;padding:24px 18px;max-width:420px;margin:0 auto;width:100%">
+<div style="font-size:18px;font-weight:600;color:#fff;text-align:center" data-i>Новая накладная</div>
+<p style="color:#ddd;text-align:center;margin:0" class="small" data-i>Сфотографируйте накладную — строки распознаются сами. Для списания по штрихкоду переключитесь вверху на «Списание».</p>
+<button class="p" id="invCam" style="min-height:56px;font-size:17px" data-i>📷 Сфотографировать накладную</button>
+<button id="invFile" style="min-height:48px" data-i>Загрузить фото или файл</button>
 </div>
 <div id="reader"></div>
 <div id="scanHint" data-i>Наведите камеру на штрихкод упаковки</div>
@@ -372,13 +378,13 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=82"></script>
-<script src="app-core.js?v=82"></script>
-<script src="app-views.js?v=82"></script>
-<script src="app-more.js?v=82"></script>
-<script src="app-lists.js?v=82"></script>
-<script src="app-rounds.js?v=82"></script>
-<script src="app-fixes.js?v=82"></script>
-<script src="app-start.js?v=82"></script>
+<script src="i18n-he.js?v=83"></script>
+<script src="app-core.js?v=83"></script>
+<script src="app-views.js?v=83"></script>
+<script src="app-more.js?v=83"></script>
+<script src="app-lists.js?v=83"></script>
+<script src="app-rounds.js?v=83"></script>
+<script src="app-fixes.js?v=83"></script>
+<script src="app-start.js?v=83"></script>
 </body>
 </html>
