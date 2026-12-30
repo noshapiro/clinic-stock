@@ -269,6 +269,7 @@ async function recCreate(x){
   await loadAll();if(r.v)await move(data.id,r.v,'count','',t('Сверка обхода')+': '+t(recRec.title||''));
   await recMarkDone(r,data.id);
 }
+const bestCand=c=>c.slice().sort((a,b)=>(b.qty>0)-(a.qty>0)||recOf(b.id).length-recOf(a.id).length||(fromList(a)-fromList(b)))[0];
 function renderRecon(){
   const rows=(recRec.rows||[]).filter(r=>r.v!=null);
   const info=rows.map(r=>({r,...recInfo(r)}));
@@ -282,8 +283,8 @@ function renderRecon(){
     return `<div class="recrow ${x.ok?'ok':''}" data-ri="${k}">
       <div class="rr-h"><div style="min-width:0"><b dir="auto">${esc(r.he)}</b> <span class="muted">· ${esc(r.en)}</span></div><span class="chip ${x.ok?'c-ok':'c-amber'}">${esc(t('в обходе'))}: ${esc(fmtN(r.v)+' '+(r.u||''))}</span></div>
       ${x.ok?`<div class="small muted">✓ ${esc(r.done&&items[r.done]?t('записано в «{n}» — сейчас {q}',{n:heOf(items[r.done])||items[r.done].name,q:qtyTxt(items[r.done],false)}):t('на складе совпадает'))}</div>`:
-      cands.length?`<div class="rr-c">${cands.map((it,j)=>`<label class="chk small"><input type="radio" name="rk${k}" value="${esc(it.id)}"${(x.main?it===x.main:j===0)?' checked':''}> <span dir="auto">${esc(heOf(it)||it.name)}</span> <span class="muted">· ${esc(enOf(it)||'')} · ${esc(t('сейчас'))} ${esc(qtyTxt(it,false))}${fromList(it)?' · '+esc(t('добавлена из списка')):''}</span></label>`).join('')}</div>
-        <div class="acts" style="margin-top:6px"><button class="p" data-rap="${k}">${esc(cands.some(fromList)&&isAdmin?t('Объединить и записать'):t('Записать в выбранную'))}</button>${cands.length>1&&!cands.some(fromList)?`<span class="small muted">${esc(t('Строка подходит к нескольким позициям — выберите, к какой относится количество'))}</span>`:''}</div>`
+      cands.length?`<div class="rr-c">${cands.map((it,j)=>`<label class="chk small"><input type="radio" name="rk${k}" value="${esc(it.id)}"${(x.main?it===x.main:it===bestCand(cands))?' checked':''}> <span dir="auto">${esc(heOf(it)||it.name)}</span> <span class="muted">· ${esc(enOf(it)||'')} · ${esc(t('сейчас'))} ${esc(qtyTxt(it,false))}${fromList(it)?' · '+esc(t('добавлена из списка')):''}</span></label>`).join('')}</div>
+        <div class="acts" style="margin-top:6px"><button class="p" data-rap="${k}">${esc(cands.some(fromList)&&isAdmin?t('Объединить и записать'):t('Записать в выбранную'))}</button>${cands.length>1&&isAdmin?`<button data-rsame="${k}" title="${esc(t('Все варианты — это один и тот же препарат: они объединятся в выбранную позицию, количество запишется туда'))}">${esc(t('Это одно и то же — объединить'))}</button>`:''}${cands.length>1&&!cands.some(fromList)?`<span class="small muted">${esc(t('Строка подходит к нескольким позициям — выберите, к какой относится количество'))}</span>`:''}</div>`
       :`<div class="small amb">${esc(t('Нет такой позиции на складе'))}${canCreate(x)?' — '+esc(t('будет добавлена на склад и в мехирон')):''} · <button class="astext" data-rpk="${k}">${esc(t('или выбрать существующую'))}</button></div>${canCreate(x)?`<div class="acts" style="margin-top:6px"><button class="p" data-rnew="${k}">${esc(t('Добавить на склад'))}</button></div>`:''}`}
     </div>`}).join(''):`<div class="empty">${esc(t('Всё совпадает со складом'))}</div>`;
   recInfoCache=info;
@@ -300,6 +301,13 @@ async function recApply(x,keepId){
 $('recList').addEventListener('click',async e=>{
   const ap=e.target.closest('[data-rap]'),pk=e.target.closest('[data-rpk]');
   if(pk){const x=recInfoCache[+pk.dataset.rpk];$('recDlg').hidden=true;openPick('','recon',{});$('pickDlg').dataset.rec=String(+pk.dataset.rpk);$('pickCode').textContent=t('Записать')+': '+x.r.he+' — '+fmtN(x.r.v)+' '+(x.r.u||'');return}
+  const same=e.target.closest('[data-rsame]');
+  if(same){const k=+same.dataset.rsame,x=recInfoCache[k];const sel=($('recList').querySelector(`input[name=rk${k}]:checked`)||{}).value;if(!sel)return;
+    if(!confirm(t('Объединить {n} позиций в «{k}»? Остатки сложатся, потом запишется количество из обхода.',{n:x.m.length,k:heOf(items[sel])||items[sel].name})))return;
+    same.disabled=true;
+    try{for(const it of x.m)if(it.id!==sel&&items[it.id])await mergePair(sel,it.id);await recApply({...x,m:[]},sel);await loadAll();renderRecon();toast(t('Объединено и записано'))}
+    catch(err){fail('Не удалось',err);same.disabled=false}
+    return}
   const nw=e.target.closest('[data-rnew]');
   if(nw){nw.disabled=true;try{await recCreate(recInfoCache[+nw.dataset.rnew]);renderRecon();toast(t('Добавлено на склад'))}catch(err){fail('Не удалось',err);nw.disabled=false}return}
   if(!ap)return;const k=+ap.dataset.rap,x=recInfoCache[k];
