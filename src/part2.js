@@ -199,7 +199,7 @@ async function doUndo(u){
 $('undoBtn').onclick=()=>doUndo();
 
 /* ================= ПОМОЩНИКИ ================= */
-const packsOf=it=>it.per_pack>0?it.qty/it.per_pack:it.qty;
+const packsOf=it=>{const w=bagW(it);if(w)return r2(it.qty/w);return it.per_pack>0?it.qty/it.per_pack:it.qty};
 const isLow=it=>it.min_packs>0&&packsOf(it)<it.min_packs;
 const inStock=it=>it.qty>0||!!it.last_in||it.min_packs>0||(typeof LISTED!=='undefined'&&LISTED.has(it.id));
 const bOf=id=>batches.filter(b=>b.item_id===id&&+b.qty>0).sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||String(a.created_at).localeCompare(String(b.created_at)));

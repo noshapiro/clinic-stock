@@ -12,7 +12,7 @@ function greet(){const h=new Date().getHours();return t(h<12?"Доброе ут�
     <button data-x aria-label="${esc(t("Закрыть"))}" style="width:44px;padding:0;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="dtiles">
-    <div><span class="muted small">${esc(t("Остаток"))}</span><b>${per2?fmtN(packsOf(it))+" "+PK():fmtN(it.qty)+" "+esc(u)}</b><span class="muted small">${per2?fmtN(it.qty)+" "+esc(u)+" · "+t("по {n}",{n:fmtN(it.per_pack)}):it.min_packs?t("мин.")+" "+fmtN(it.min_packs):""}</span></div>
+    <div><span class="muted small">${esc(t("Остаток"))}</span><b>${per2||bagW(it)?fmtN(packsOf(it))+" "+PK():fmtN(it.qty)+" "+esc(u)}</b><span class="muted small">${bagW(it)?fmtN(it.qty)+" "+esc(u)+" · "+t("по {n}",{n:fmtN(bagW(it))})+(it.min_packs?" · "+t("мин.")+" "+fmtN(it.min_packs):""):per2?fmtN(it.qty)+" "+esc(u)+" · "+t("по {n}",{n:fmtN(it.per_pack)}):it.min_packs?t("мин.")+" "+fmtN(it.min_packs):""}</span></div>
     <div><span class="muted small">${esc(t("Закупка"))}</span><b>${it.buy_price!=null?"₪ "+fmtP(it.buy_price):"—"}</b><span class="muted small">${esc(t("за упаковку"))}</span></div>
     <div><span class="muted small">${esc(t("Пациенту"))}</span><b>${it.sell_price!=null?"₪ "+fmtP(it.sell_price):"—"}</b><span class="muted small">${esc(t("за упаковку"))}${it.sell_unit!=null?" · ₪ "+fmtP(it.sell_unit)+" "+esc(t("за"))+" "+esc(uL(it.unit)):""}</span></div>
   </div>
