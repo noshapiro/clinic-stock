@@ -35,7 +35,7 @@ async function fxApply(f,i){
 /* отклонённые исправления (хранятся в этом браузере) */
 const fxKey=f=>JSON.stringify([f.t,f.he||'',f.en||'',f.keep&&f.keep.he||'',f.drop&&f.drop.he||'',f.v||f.u||f.nhe||'']);
 let fxRej=(()=>{try{return new Set(JSON.parse(localStorage.getItem('fxIgnore')||'[]'))}catch(_){return new Set()}})();
-const fxSaveRej=()=>{try{localStorage.setItem('fxIgnore',JSON.stringify([...fxRej]))}catch(_){}};
+const fxSaveRej=()=>{try{localStorage.setItem('fxIgnore',JSON.stringify([...fxRej]))}catch(_){}if(typeof metaSave==='function')metaSave({__fxRej:[...fxRej]}).catch(e=>console.warn(e))};
 const fxSt=f=>{const s=fxState(f);return s==='todo'&&fxRej.has(fxKey(f))?'rej':s};
 function renderFixes(){
   setTimeout(()=>{const a=$('fxAllSel');if(a)a.indeterminate=a.dataset.mixed==='1'},0);

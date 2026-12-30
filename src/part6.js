@@ -16,6 +16,15 @@ const boundOf=r=>{const id=BINDS[bKey(r)];return id&&items[id]?items[id]:null};
 async function loadBinds(){
   const {data,error}=await sb.from('count_rounds').select('id,marks,kind').eq('kind','bind').limit(1);if(error)return;
   const r=(data||[])[0];bindRowId=r?r.id:null;BINDS=r&&r.marks||{};
+  /* отклонённые подсказки — общие для всех устройств */
+  try{(BINDS.__chkIgn||[]).forEach(k=>chkIgn.add(k));(BINDS.__fxRej||[]).forEach(k=>fxRej.add(k));
+    if(chkIgn.size>(BINDS.__chkIgn||[]).length||fxRej.size>(BINDS.__fxRej||[]).length)metaSave({__chkIgn:[...chkIgn],__fxRej:[...fxRej]}).catch(()=>{})}catch(_){}
+}
+async function metaSave(patch){
+  const next={...BINDS,...patch};
+  if(bindRowId){const {error}=await sb.from('count_rounds').update({marks:next}).eq('id',bindRowId);if(error)throw error}
+  else{const now=new Date().toISOString();const {data,error}=await sb.from('count_rounds').insert({kind:'bind',title:'Привязки строк списков',status:'meta',marks:next,by_email:me,done_at:now,started_at:now,rows:[],stats:{}}).select('id');if(error)throw error;bindRowId=data&&data[0]?data[0].id:null}
+  BINDS=next;
 }
 async function bindRow(r,id){
   const next={...BINDS,[bKey(r)]:id};

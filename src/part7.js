@@ -11,7 +11,8 @@ const GUESS=[
   ['Инъекции',/inj|vial|ampoule|\/ml|mg\/ml|זריק|אמפול|инъек/i],
   ['Таблетки и капсулы',/\btab|tablet|caps|chew|\bmg\b|טבל|כמוס|כדור|таб|капс/i],
 ];
-const guessGrp=it=>{const s=[it.name,it.name_he,it.name_en].filter(Boolean).join(' ');if(SUPPL_RE.test(s))return 'Добавки и витамины';const g=GUESS.find(([,re])=>re.test(s));return g?g[0]:null};
+const INJ_RE=/inj|ampoul|vial|זריק|אמפול|הזרק|инъек|ампул/i;
+const guessGrp=it=>{const s=[it.name,it.name_he,it.name_en].filter(Boolean).join(' ');if(INJ_RE.test(s))return 'Инъекции';if(SUPPL_RE.test(s))return 'Добавки и витамины';const g=GUESS.find(([,re])=>re.test(s));return g?g[0]:null};
 const hasHe=s=>/[\u0590-\u05FF]/.test(s||''),hasLat=s=>/[A-Za-z]/.test(s||'');
 
 function checkIssues(){
@@ -64,7 +65,7 @@ let checkOpen={},checkData=null,chkShowIgn=false,lbRow=null;
 /* «Всё верно»: отклонённые подсказки больше не показываем (хранятся в этом браузере) */
 const chkKey=(k,x)=>k+'|'+x.its.map(it=>it.id).sort().join(',')+'|'+x.txt;
 let chkIgn=(()=>{try{return new Set(JSON.parse(localStorage.getItem('chkIgnore')||'[]'))}catch(_){return new Set()}})();
-const chkSaveIgn=()=>{try{localStorage.setItem('chkIgnore',JSON.stringify([...chkIgn]))}catch(_){}};
+const chkSaveIgn=()=>{try{localStorage.setItem('chkIgnore',JSON.stringify([...chkIgn]))}catch(_){}if(typeof metaSave==='function')metaSave({__chkIgn:[...chkIgn]}).catch(e=>console.warn(e))};
 function renderCheck(){
   if(typeof renderFixes==='function')renderFixes();
   const S=checkData=checkIssues();let nIgn=0;
