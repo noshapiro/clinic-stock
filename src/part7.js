@@ -104,6 +104,7 @@ function renderCheck(){
         <span class="chk-acts">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.pick&&isAdmin?`<button class="s pri" data-chbind="${k}:${i}">${esc(t('Связать'))}</button>`:''}${x.row&&isAdmin?`<button class="s" data-chpick="${k}:${i}">${esc(t('Другая позиция…'))}</button>`:''}${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}${x.ns&&isAdmin?`<button class="s" data-chns="${k}:${i}" title="${esc(t('Не продаём пациентам — в мехироне будет прочерк'))}">⊘ ${esc(t('Не продаём'))}</button>`:''}${k==='lists'||k==='miss'?'':`<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}`}</span></div>`).join('')}
       ${list.length>8?`<button class="astext" data-chmore="${k}">${esc(t(open?'Свернуть':'Показать все ({n})',{n:list.length}))}</button>`:''}</div>`}).join('');
   _chkN.g=-1;if(typeof buildNav==='function')buildNav();
+  if(typeof siCardSync==='function')siCardSync();
 }
 $('chkBody').addEventListener('click',async e=>{
   const mg=e.target.closest('[data-chbind]');if(mg&&mg.closest('.chk-r').querySelectorAll('input[data-lbc]:checked').length>1){const [k,i]=mg.dataset.chbind.split(':'),x=checkData[k][+i];

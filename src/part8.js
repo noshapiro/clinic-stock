@@ -241,7 +241,10 @@ const SI_MM={no:'SI266027372',date:'2026-12-30',L:[
 ['SH26065869','AW04075','Feline cNT-proBNP test, 10 tests','בדיקת proBNP לחתולים',1,0,800,'Тесты',[/pro\s*-?\s*bnp|\bbnp\b/,/feline|cat|חתול/]],
 ['SH26065869','AW03869','Canine pancreas-specific lipase (CPL) test, 10 tests','בדיקת CPL לכלבים',1,0,800,'Тесты',[/\bcpl\b|pancreas|לבלב/]]
 ]};
-let siRows=[],siPick={},siOn={},siQty={};
+let siRows=[],siPick={},siOn={},siQty={},siShowDone=false;
+const siDone=r=>{const it=items[siPick[r.code]];return !!it&&it.buy_price!=null&&Math.abs(+it.buy_price-r.p)<=0.005&&canonSup(it.supplier||'')===MM_SUP&&+it.qty>0};
+function siLeft(){try{siBuild();return siRows.filter(r=>!siDone(r)).length}catch(_){return 0}}
+function siCardSync(){const c=$('siCard');if(!c)return;const n=siLeft();$('siCardN').textContent=n?t('Осталось сверить: {n} поз.',{n}):t('Сверено ✓');$('siCardN').style.color=n?'var(--warn)':'var(--ok)';$('siCardB').textContent=n?t('Сверить'):t('Открыть')}
 const siDigits=s=>String(s||'').replace(/\D+/g,'');
 function siLoaded(sh){const d=siDigits(sh);return receipts.find(r=>{const x=siDigits(r.number);return x&&(x.includes(d)||d.includes(x)&&x.length>=6)})||null}
 function siMatch(L){const tx=it=>[it.name,it.name_he,it.name_en].join(' ');
@@ -252,27 +255,31 @@ function siBuild(){const by=new Map();
   SI_MM.L.forEach(L=>{const k=L[1];if(!by.has(k))by.set(k,{code:k,en:L[2],he:L[3],grp:L[7],q:0,b:0,p:L[6],notes:[],L});const r=by.get(k);r.q+=L[4];r.b+=L[5];r.p=L[6];if(!r.notes.includes(L[0]))r.notes.push(L[0])});
   siRows=[...by.values()];siRows.forEach(r=>{if(!(r.code in siPick))siPick[r.code]=siMatch(r.L)})}
 function siLabel(it){return (heOf(it)||it.name||'')+(enOf(it)?' · '+enOf(it):'')}
-function openSI(){siBuild();siOn={};siRows.forEach(r=>{const it=items[siPick[r.code]];siOn[r.code]=!it||it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005||canonSup(it.supplier||'')!==MM_SUP||!(+it.qty>0)});
+function openSI(){siBuild();siOn={};siShowDone=false;siRows.forEach(r=>{const it=items[siPick[r.code]];siOn[r.code]=!it||it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005||canonSup(it.supplier||'')!==MM_SUP||!(+it.qty>0)});
   $('siDL').innerHTML=Object.values(items).filter(it=>!isTier(it)).map(it=>`<option value="${esc(siLabel(it))}">`).join('');renderSI();$('siDlg').hidden=false}
 function renderSI(){
   const notes=[...new Set(SI_MM.L.map(L=>L[0]))];
   $('siNotes').innerHTML=notes.map(sh=>{const r=siLoaded(sh),n=SI_MM.L.filter(L=>L[0]===sh).length;return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><b class="ltr">${esc(sh)}</b><span class="muted small">${esc(t('строк'))}: ${n}</span>${r?`<span class="chip c-ok">${esc(t('уже загружена'))} ${fmtD(r.date)}</span>`:`<span class="chip c-warn">${esc(t('не загружена'))}</span><button class="s" data-sirec="${esc(sh)}">${esc(t('Провести как приход…'))}</button>`}</div>`}).join('');
-  $('siBody').innerHTML=siRows.map(r=>{const it=items[siPick[r.code]],cur=it&&it.buy_price!=null?+it.buy_price:null,diff=!it||cur==null||Math.abs(cur-r.p)>0.005;
+  const vis=siRows.filter(r=>siShowDone||!siDone(r)),nd=siRows.length-siRows.filter(r=>!siDone(r)).length;
+  $('siTop').innerHTML=`<label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="siAll"${vis.length&&vis.every(r=>siOn[r.code])?' checked':''}> <b>${esc(t('Выделить все'))}</b> <span class="muted small">(${vis.length})</span></label><span class="muted small" style="margin-inline-start:auto">${esc(t('готово'))}: ${nd} ${esc(t('из'))} ${siRows.length}</span>${nd?`<button class="s" id="siDoneT">${esc(siShowDone?t('Скрыть готовые'):t('Показать готовые'))}</button>`:''}`;
+  $('siBody').innerHTML=(vis.length?'':`<tr><td colspan="5" class="empty">${esc(t('Всё сверено: цены, поставщик и остатки совпадают со счётом.'))}</td></tr>`)+vis.map(r=>{const it=items[siPick[r.code]],cur=it&&it.buy_price!=null?+it.buy_price:null,diff=!it||cur==null||Math.abs(cur-r.p)>0.005;
     return `<tr><td class="ck"><input type="checkbox" data-sion="${esc(r.code)}"${siOn[r.code]?' checked':''}></td>
     <td><b dir="auto">${esc(r.he)}</b><div class="muted small" dir="ltr">${esc(r.en)}</div><div class="muted small ltr">${esc(r.code)} · ${r.notes.map(esc).join(', ')}</div></td>
     <td class="n">${esc(t('заказано'))}: ${fmtN(r.q)}${r.b?`<div class="muted small">+${fmtN(r.b)} ${esc(t('бонус'))}</div>`:''}</td>
     <td class="n"><b>₪ ${fmtP(r.p)}</b><div class="muted small">${esc(t('за уп.'))}</div></td>
     <td><input list="siDL" data-sipick="${esc(r.code)}" value="${it?esc(siLabel(it)):''}" placeholder="${esc(t('новая позиция — будет добавлена'))}" style="width:100%;min-width:280px" dir="auto">${it?`<div class="muted small">${esc(t('закупка сейчас'))}: ${cur==null?'—':fmtP(cur)}${diff?` → <b>${fmtP(r.p)}</b>`:' ✓'} · ${esc(t('поставщик'))}: ${canonSup(it.supplier||'')===MM_SUP?'Medi-Market ✓':`${it.supplier?esc(canonSup(it.supplier)):esc(t('не указан'))} → <b>Medi-Market</b>`}</div>${+it.qty>0?`<div class="muted small">${esc(t('остаток на складе'))}: ${fmtN(packsOf(it))} ${esc(t('уп.'))} — ${esc(t('не меняется'))}</div>`:`<div class="small" style="color:var(--acc);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${esc(t('Остаток не указан — поставить:'))} <input data-siqty="${esc(r.code)}" inputmode="decimal" value="${siQty[r.code]??(r.q+r.b)}" style="width:70px;min-height:32px;padding:4px 8px"> ${esc(t('уп.'))}</div>`}`:`<div class="small" style="color:var(--acc);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${esc(t('Нет на складе — добавится, остаток:'))} <input data-siqty="${esc(r.code)}" inputmode="decimal" value="${siQty[r.code]??(r.q+r.b)}" style="width:70px;min-height:32px;padding:4px 8px"> ${esc(t('уп.'))} · ${esc(t(r.grp))}</div>`}</td></tr>`}).join('');
-  const n=siRows.filter(r=>siOn[r.code]).length;$('siApply').textContent=n?t('Применить ({n})',{n}):t('Применить');$('siApply').disabled=!n;
+  const n=vis.filter(r=>siOn[r.code]).length;$('siApply').textContent=n?t('Применить ({n})',{n}):t('Применить');$('siApply').disabled=!n;
 }
 document.addEventListener('change',e=>{
+  if(e.target.id==='siAll'){const on=e.target.checked;siRows.filter(r=>siShowDone||!siDone(r)).forEach(r=>siOn[r.code]=on);renderSI();return}
   const c=e.target.closest&&e.target.closest('[data-sion]');if(c){siOn[c.dataset.sion]=c.checked;renderSI();return}
   const qn=e.target.closest&&e.target.closest('[data-siqty]');if(qn){siQty[qn.dataset.siqty]=Math.max(0,num(qn.value)||0);return}
   const p=e.target.closest&&e.target.closest('[data-sipick]');if(p){const v=p.value.trim(),it=Object.values(items).find(x=>!isTier(x)&&siLabel(x)===v);siPick[p.dataset.sipick]=it?it.id:'';siOn[p.dataset.sipick]=true;renderSI()}
 });
 document.addEventListener('click',async e=>{
   if(e.target.closest('[data-siopen]'))return openSI();
-  if(e.target.closest('#siClose')||e.target.id==='siDlg'){$('siDlg').hidden=true;return}
+  if(e.target.closest('#siClose')||e.target.id==='siDlg'){$('siDlg').hidden=true;siCardSync();return}
+  if(e.target.closest('#siDoneT')){siShowDone=!siShowDone;renderSI();return}
   const rc=e.target.closest('[data-sirec]');if(rc){const sh=rc.dataset.sirec;siBuild();
     const ls=SI_MM.L.filter(L=>L[0]===sh).map(L=>({name:L[3],name_he:L[3],name_en:L[2],packs:L[4]+L[5],price:L[6],grp:L[7],match:siPick[L[1]]||''}));
     $('siDlg').hidden=true;go('intake');queue=[];queueAt=0;openReview({supplier:MM_SUP,number:sh,lines:ls});
@@ -286,12 +293,12 @@ document.addEventListener('click',async e=>{
       recL.forEach(l=>{const it=Object.values(items).find(x=>x.name_he===l.name_he&&x.name_en===l.name_en);if(it)siPick[l._code]=it.id;siOn[l._code]=false;add++;
         if(it&&!it.supplier)setField(it.id,{supplier:MM_SUP}).catch(()=>{})})}
     catch(er){err++;console.error(er);toast(t('Не удалось провести приход')+': '+(er.message||er),{err:true})}}
-  for(const r of siRows){if(!siOn[r.code])continue;const id=siPick[r.code],it=items[id];
+  for(const r of siRows){if(!siOn[r.code]||(!siShowDone&&siDone(r)))continue;const id=siPick[r.code],it=items[id];
     try{if(it){const p={};if(it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005)p.buy_price=r.p;if(canonSup(it.supplier||'')!==MM_SUP)p.supplier=MM_SUP;if(Object.keys(p).length){await setField(id,p);up++}
         if(!(+it.qty>0)){const n=siQty[r.code]??(r.q+r.b);if(n>0){const per=+it.per_pack>1?+it.per_pack:1;await move(id,r2(n*per-(+it.qty||0)),'adjust',t('Счёт {n}',{n:SI_MM.no}),t('Остаток из счёта Medi-Market'));qset++}}}
       else{const row={name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:MM_SUP,buy_price:r.p,updated_by:me};
         const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;siPick[r.code]=x.id;add++}
-      siOn[r.code]=false}catch(er){err++;console.error(er)}}
+      siOn[r.code]=false}catch(er){err++;console.error(er);if(err===1)toast(t('Не удалось сохранить')+': '+(er.message||er),{err:true,ms:9000})}}
   await metaSave({__si_mm:{no:SI_MM.no,at:new Date().toISOString(),up,add}}).catch(()=>{});
-  bumpGen();renderSI();b.disabled=false;toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(qset?' · '+t('остаток проставлен: {n}',{n:qset}):'')+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
+  await loadAll();bumpGen();renderSI();siCardSync();b.disabled=false;if(!siLeft()&&!err){$('siDlg').hidden=true}toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(qset?' · '+t('остаток проставлен: {n}',{n:qset}):'')+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
 });
