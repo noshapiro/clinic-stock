@@ -40,6 +40,7 @@ function checkIssues(){
   });
   /* единицы и остатки */
   all.forEach(it=>{
+    {const w=bagW(it),q=+it.qty||0;if(w&&q>0){const n=q/w;if(Math.abs(n-Math.round(n))>0.02)S.qty.push({its:[it],txt:t('Остаток {q} {u} не делится на упаковки по {w} {u} — похоже, при вводе указали число упаковок',{q:fmtN(q),u:uL(it.unit),w:fmtN(w)}),fix:{l:t('Это {n} уп.',{n:fmtN(q)}),f:()=>move(it.id,r2(q*w-q),'adjust',t('Проверка данных'),t('Остаток был введён в упаковках'))}})}}
     if(it.qty<0)S.qty.push({its:[it],txt:t('Отрицательный остаток: {q}',{q:fmtN(it.qty)}),fix:{l:t('Поставить 0'),f:()=>move(it.id,-it.qty,'adjust',t('Проверка данных'),'')}});
     if(!UNIT_OK.includes(it.unit||''))S.units.push({its:[it],txt:t('Непонятная единица «{u}» — выберите в карточке: уп., шт, таб, капс, амп, флак., мл, г, кг',{u:it.unit})});
     if(it.per_pack>1&&isPkU(it.unit))S.units.push({its:[it],txt:t('В упаковке {n}, но единица тоже «уп.» — остаток показывается непонятно',{n:fmtN(it.per_pack)}),fix:{l:t('Единица → шт'),f:()=>setField(it.id,{unit:''})}});
