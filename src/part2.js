@@ -107,6 +107,7 @@ async function loadAll(){
   if(hasV2)normSuppliers();
   $('v2note').hidden=hasV2||!isAdmin;
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
+  if(typeof loadBinds==='function')await loadBinds();
   if(typeof calcListed==='function')calcListed();
   $('supList').innerHTML=[...new Set([...Object.keys(suppliers),...receipts.map(r=>r.supplier).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('');
   renderView();

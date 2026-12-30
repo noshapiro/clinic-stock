@@ -21,9 +21,10 @@ function checkIssues(){
   ROUNDS.forEach(L=>L.secs.forEach(S2=>S2.rows.forEach(r=>{if(r.ns)return;const m=rowMatches(r);const k=m.map(i=>i.id).sort().join();
     if(m.length>1&&!seen.has(k)){seen.add(k);const main=mainOf(m);
       if(main)S.dup.push({its:m,txt:t('Добавлена из списка обхода, а на складе уже есть такая позиция'),fix:isAdmin?{l:t('Объединить'),f:async()=>{for(const it of m)if(it.id!==main.id&&items[it.id])await mergePair(main.id,it.id)}}:null});
-      else S.lists.push({its:m,txt:t('Строка списка «{n}» подходит к нескольким позициям склада — обход не сможет записать количество',{n:r.he})});}
+      else S.lists.push({its:m,row:r,pick:true,txt:t('Строка списка «{n}» подходит к нескольким позициям склада. Отметьте, какая из них — это она, и нажмите «Связать».',{n:r.he})});}
     if(!m.length)S.lists.push({its:[],row:r,txt:t('Строка списка «{n}» ({e}) не найдена на складе',{n:r.he,e:r.en}),fix:isAdmin?{l:t('Добавить на склад'),f:async()=>{const {error}=await sb.from('items').insert({name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,updated_by:me});if(error)throw error}}:null});
   })));
+  S.lists.sort((a,b)=>(b.pick?1:0)-(a.pick?1:0));
   /* названия */
   st.forEach(it=>{
     const he=heOf(it),en=enOf(it);
@@ -56,7 +57,7 @@ function checkIssues(){
   return S;
 }
 const CHECK_SECS=[['dup','Дубли'],['lists','Списки инвентаризации'],['names','Названия'],['grp','Категории'],['units','Единицы'],['qty','Остатки и партии'],['price','Мехирон'],['sup','Поставщики']];
-let checkOpen={},checkData=null,chkShowIgn=false;
+let checkOpen={},checkData=null,chkShowIgn=false,lbRow=null;
 /* «Всё верно»: отклонённые подсказки больше не показываем (хранятся в этом браузере) */
 const chkKey=(k,x)=>k+'|'+x.its.map(it=>it.id).sort().join(',')+'|'+x.txt;
 let chkIgn=(()=>{try{return new Set(JSON.parse(localStorage.getItem('chkIgnore')||'[]'))}catch(_){return new Set()}})();
@@ -73,12 +74,16 @@ function renderCheck(){
     return `<div class="card chksec" id="chk-${k}"><div class="chk-h"><b>${esc(t(l))}</b><span class="muted small">${list.length}</span>
       ${fixable>1&&k!=='lists'&&k!=='dup'&&!chkShowIgn?`<button class="s" data-chall="${k}">${esc(t('Исправить все ({n})',{n:fixable}))}</button>`:''}</div>
       ${list.slice(0,open?999:8).map((x,i)=>`<div class="chk-r">
-        <div style="min-width:0;flex:1 1 280px">${x.its.map(it=>`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''}</button>`).join('<br>')||''}
+        <div style="min-width:0;flex:1 1 280px">${x.pick?`<div class="small" style="margin-bottom:4px"><b>${esc(t('Строка списка'))}:</b> <span dir="auto">${esc(x.row.he)}</span> <span class="muted">· ${esc(x.row.en)}</span></div>`+x.its.map(it=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="radio" name="lb-${k}-${i}" value="${esc(it.id)}"> <span><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''} <span class="muted small">(${qtyTxt(it,false)})</span></span></label>`).join(''):x.its.map(it=>`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''}</button>`).join('<br>')||''}
           <div class="small ${x.fix?'amb':'muted'}">${esc(x.txt)}</div></div>
-        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}</span></div>`).join('')}
+        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.pick&&isAdmin?`<button class="p" data-chbind="${k}:${i}">${esc(t('Связать'))}</button>`:''}${x.row&&isAdmin?`<button class="s" data-chpick="${k}:${i}">${esc(t('Другая позиция…'))}</button>`:''}${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}${k==='lists'?'':`<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}`}</span></div>`).join('')}
       ${list.length>8?`<button class="astext" data-chmore="${k}">${esc(t(open?'Свернуть':'Показать все ({n})',{n:list.length}))}</button>`:''}</div>`}).join('');
 }
 $('chkBody').addEventListener('click',async e=>{
+  const bd=e.target.closest('[data-chbind]');if(bd){const [k,i]=bd.dataset.chbind.split(':'),x=checkData[k][+i];const sel=bd.closest('.chk-r').querySelector('input[type=radio]:checked');
+    if(!sel){toast(t('Отметьте, какая позиция склада — это строка списка'),{err:true});return}
+    bd.disabled=true;try{await bindRow(x.row,sel.value);toast(t('Связано')+': '+x.row.he+' → '+nm(items[sel.value]));renderCheck()}catch(err){fail('Не удалось',err);bd.disabled=false}return}
+  const pk=e.target.closest('[data-chpick]');if(pk){const [k,i]=pk.dataset.chpick.split(':'),x=checkData[k][+i];lbRow=x.row;openPick('','lbind',{});$('pickCode').textContent=t('Строка списка')+': '+x.row.he+' · '+x.row.en;$('pickQ').value=(String(x.row.en).match(/[A-Za-z]{3,}/)||[''])[0];$('pickQ').oninput();return}
   const ok=e.target.closest('[data-chok],[data-chun]');if(ok){const [k,i]=(ok.dataset.chok||ok.dataset.chun).split(':'),key=chkKey(k,checkData[k][+i]);
     if(ok.dataset.chok){chkIgn.add(key);chkSaveIgn();renderCheck();toast(t('Подсказка убрана'),{acts:[{label:t('Отменить'),fn:()=>{chkIgn.delete(key);chkSaveIgn();renderCheck()}}]})}
     else{chkIgn.delete(key);chkSaveIgn();renderCheck()}return}

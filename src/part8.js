@@ -69,7 +69,7 @@ let qeId=null,qeRows=null;
 async function qeRoundRows(){
   if(qeRows)return qeRows;
   const {data,error}=await sb.from('count_rounds').select('done_at,title,rows,status').order('done_at',{ascending:false}).limit(20);
-  qeRows=error?[]:(data||[]).filter(r=>r.status!=='draft');return qeRows;
+  qeRows=error?[]:(data||[]).filter(r=>r.status!=='draft'&&r.status!=='meta');return qeRows;
 }
 const qeF=it=>(+it.per_pack||1)>1?+it.per_pack:(bagW(it)||1);
 function qePcs(){const it=items[qeId],n=num($('qeN').value);if(n==null||isNaN(n)||n<0)return null;return $('qeU').value==='pk'?r2(n*qeF(it)):n}

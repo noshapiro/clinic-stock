@@ -9,7 +9,22 @@ const itemText=it=>norm([it.name,it.name_he,it.name_en].join(' | '));
 /* позиция, которую приложение само добавило из списка обхода (кнопка «добавить недостающие») */
 const LIST_KEYS=new Set();ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>LIST_KEYS.add(r.he+'|'+r.en))));
 const fromList=it=>it.name===it.name_he&&LIST_KEYS.has((it.name_he||'')+'|'+(it.name_en||''));
+/* привязки строк списков к позициям склада (общие для всех, хранятся в count_rounds kind='bind') */
+let BINDS={},bindRowId=null;
+const bKey=r=>r.he+'|'+r.en;
+const boundOf=r=>{const id=BINDS[bKey(r)];return id&&items[id]?items[id]:null};
+async function loadBinds(){
+  const {data,error}=await sb.from('count_rounds').select('id,marks,kind').eq('kind','bind').limit(1);if(error)return;
+  const r=(data||[])[0];bindRowId=r?r.id:null;BINDS=r&&r.marks||{};
+}
+async function bindRow(r,id){
+  const next={...BINDS,[bKey(r)]:id};
+  if(bindRowId){const {error}=await sb.from('count_rounds').update({marks:next}).eq('id',bindRowId);if(error)throw error}
+  else{const now=new Date().toISOString();const {data,error}=await sb.from('count_rounds').insert({kind:'bind',title:'Привязки строк списков',status:'meta',marks:next,by_email:me,done_at:now,started_at:now,rows:[],stats:{}}).select('id');if(error)throw error;bindRowId=data&&data[0]?data[0].id:null}
+  BINDS=next;calcListed();
+}
 function rowMatches(r){
+  const b=boundOf(r);if(b)return [b];
   const rx=rowRx(r.kw);
   const m=Object.values(items).filter(it=>{const s=itemText(it);return rx.every(p=>p.re.test(s)!==p.neg)});
   if(m.length>1){const orig=m.filter(it=>!fromList(it));if(orig.length===1)return [orig[0],...m.filter(it=>it!==orig[0])]}
@@ -58,7 +73,7 @@ async function loadRndHist(){
   if(!error){
     let p=pendGet();for(const r of p.slice()){const {error:e}=await sb.from('count_rounds').insert(r);if(!e){p=p.filter(x=>x!==r);all.unshift(r)}}pendSet(p);
   }
-  rndHist=all.filter(x=>x.status!=='draft');rndDrafts=all.filter(x=>x.status==='draft');
+  rndHist=all.filter(x=>x.status!=='draft'&&x.kind!=='bind');rndDrafts=all.filter(x=>x.status==='draft'&&x.kind!=='bind');
   if(view==='count'&&!rnd)renderRndBox();
 }
 const _renderCountBase=renderCount;
@@ -126,7 +141,7 @@ function renderRound(){
   const html=L.secs.map(S=>`<div class="rsec"><h3>${esc(t(S.t))} <span class="cnt">${S.rows.length}</span></h3>${S.rows.map(r=>{
     total++;const k=rKey(L,S,r),f=rnd.marks[k]||{},inf=rowInfo(L,S,r,f);if(f.m||f.v)done++;if(f.m==='low')low++;
     return `<div class="crow ${f.m==='low'?'mlow':f.m==='ok'?'same':''}" data-rk="${esc(k)}">
-      <div class="nm"><b dir="auto" style="display:block;text-align:${lang==='he'?'right':'left'}">${esc(r.he)}</b><span class="small ${inf.cls==='amb'?'amb':'muted'}">${esc(lang==='he'?'':r.ru+' · ')}${esc(inf.txt)}</span></div>
+      <div class="nm"><b dir="auto" style="display:block;text-align:${lang==='he'?'right':'left'}">${esc(boundOf(r)?heOf(boundOf(r))||r.he:r.he)}</b><span class="small ${inf.cls==='amb'?'amb':'muted'}">${esc(lang==='he'?'':r.ru+' · ')}${esc(inf.txt)}</span></div>
       <div class="nmen" dir="ltr">${esc(r.en)}</div>
       <div class="mk"><button type="button" class="mk-ok" data-rm="ok" aria-pressed="${f.m==='ok'}" aria-label="${esc(t('Есть достаточно'))}">✓</button><button type="button" class="mk-low" data-rm="low" aria-pressed="${f.m==='low'}" aria-label="${esc(t('Заканчивается'))}">↓</button></div>
       <input data-rv type="number" min="0" step="any" inputmode="decimal" value="${esc(f.v??'')}" placeholder="—" aria-label="${esc(t('Количество'))}">
