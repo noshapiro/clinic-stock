@@ -712,6 +712,7 @@ function closeTxt(x,y){if(!x||!y)return false;if(x===y)return true;if(Math.min(x
 const dietCode=s=>(String(s||'').toLowerCase().match(/\b([a-z])\s?\/\s?d\b/)||[])[1]||'';
 function isDup(a,b){
   {const ca=dietCode((a.name_en||'')+' '+(a.name||'')),cb=dietCode((b.name_en||'')+' '+(b.name||''));if(ca&&cb&&ca!==cb)return false}
+  {const sp=x=>{const v=[x.name,x.name_he,x.name_en].join(' ').toLowerCase();const c=/\b(cat|cats|feline)\b|חתול|кош/.test(v),d=/\b(dog|dogs|canine)\b|כלב(?!ת)|соб/.test(v);return c&&!d?'c':d&&!c?'d':''};const x=sp(a),y=sp(b);if(x&&y&&x!==y)return false}
   const fa=a._fold||(a._fold={n:foldName(a.name),h:foldName(a.name_he),e:foldName(a.name_en)}),fb=b._fold||(b._fold={n:foldName(b.name),h:foldName(b.name_he),e:foldName(b.name_en)});
   const na=fa.n,nb=fb.n,ha=fa.h,hb=fb.h,ea=fa.e,eb=fb.e;
   if(ha&&hb&&!closeTxt(ha,hb))return false;

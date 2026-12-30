@@ -156,7 +156,8 @@ B={'vac':[
  ('Тест FIV Ab','בדיקת FIV Ab','FIV Ab test','Тесты','fiv & ab\\b & !felv',0),
  ('Тест-полоски Parvo','בדיקת פרבו','Parvo test strips','Тесты','parvo|פרבו',0),
  ('Тест-полоски Giardia','בדיקת ג\'יארדיה','Giardia test strips','Тесты','giardia|ג\'יארדיה|גיארדיה',0),
- ('Тесты proBNP','בדיקות proBNP','proBNP tests','Тесты','bnp',0),
+ ('Тест proBNP для собак','בדיקת proBNP לכלבים','Canine cNT-proBNP test','Тесты','bnp & canine|dog|כלב',0),
+ ('Тест proBNP для кошек','בדיקת proBNP לחתולים','Feline cNT-proBNP test','Тесты','bnp & feline|cat|חתול',0),
 ],'food':[
  ('Royal Canin Gastrointestinal собаки 12 кг','Royal Canin Gastrointestinal לכלבים 12 ק"ג','Royal Canin Gastrointestinal dog 12 kg',F,'gastro & @12 & !low ?fat|fib',0),
  ('Royal Canin Anallergenic','Royal Canin Anallergenic','Royal Canin Anallergenic',F,'anallergenic|analergenic',0),
