@@ -33,6 +33,7 @@ const mq=$('mq'),gq=$('gq');
 
 /* ================= СКЛАД ================= */
 let stockFilter='all';const stepPack={};
+let stockShown=()=>Object.values(items).filter(inStock);
 function renderStock(){
   const list=Object.values(items).filter(inStock);
   const q=norm($('q').value),mode=$('stockSort').value,s=soonD();
@@ -43,6 +44,7 @@ function renderStock(){
   $('chips').innerHTML=chip('all',t('Все')+' · '+list.length)+(nLow?chip('low',t('Мало')+' · '+nLow,'lowp'):'')+(nExp?chip('exp',t('Скоро срок')+' · '+nExp):'')+present.map(g=>chip(g,t(g))).join('');
   let rows=list.filter(it=>(!q||[it.name,it.name_he,it.name_en,it.barcode].some(v=>norm(v).includes(q)))
     &&(stockFilter==='all'||(stockFilter==='low'&&isLow(it))||(stockFilter==='exp'&&(()=>{const e=nearExp(it);return e&&e<=s})())||gkey(it)===stockFilter));
+  stockShown=()=>rows;
   const byName=(a,b)=>String(heOf(a)||a.name||'').localeCompare(String(heOf(b)||b.name||''),'he',{numeric:true,sensitivity:'base'});
   if(mode==='grp')rows.sort((a,b)=>(GROUPS.indexOf(gkey(a))-GROUPS.indexOf(gkey(b)))||byName(a,b));
   else if(mode==='exp')rows.sort((a,b)=>(nearExp(a)||'9999').localeCompare(nearExp(b)||'9999')||byName(a,b));
@@ -659,4 +661,22 @@ $('dupList').onclick=async e=>{
     }
   }catch(err){fail('Не удалось',err)}
   renderDupList();renderDupNote();if(!dupes.length)$('dupDlg').hidden=true;
+};
+
+/* печать склада: то, что сейчас на экране (категория, поиск, сортировка) */
+$('stPrint').onclick=()=>{
+  const w=window.open('','_blank');if(!w){toast(t('Разрешите всплывающие окна для печати'),{err:true});return}
+  const rows=stockShown().slice(),d=new Date().toISOString().slice(0,10);
+  if(stockFilter==='all'){const ord=it=>GROUPS.indexOf(grpOf(it));rows.sort((a,b)=>ord(a)-ord(b))}
+  const title=stockFilter==='all'?t('Все'):stockFilter==='low'?t('Мало'):stockFilter==='exp'?t('Скоро срок'):t(stockFilter);
+  let body='',g='';
+  rows.forEach(it=>{const gg=grpOf(it);if(stockFilter==='all'&&gg!==g){g=gg;body+=`<tr class="sh"><td colspan="4">${esc(t(gg))}</td></tr>`}
+    const e=nearExp(it);body+=`<tr><td dir="auto">${esc(heOf(it)||it.name)}</td><td dir="ltr">${esc(enOf(it)||'')}</td><td class="n">${esc(qtyTxt(it,false).replace(/<[^>]+>/g,''))}</td><td class="n">${e?fmtD(e):''}</td></tr>`});
+  w.document.write(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(t('Склад'))} ${fmtD(d)}</title><style>
+  body{font:12px/1.35 -apple-system,Segoe UI,Arial,sans-serif;color:#1a1530;margin:24px}h1{font-size:20px;margin:0 0 4px}.m{color:#666;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:4px 6px;text-align:start}th{background:#f4f2f8}td.n{white-space:nowrap}.sh td{background:#ece8f6;font-weight:700}
+  @media print{body{margin:10mm}button{display:none}tr{page-break-inside:avoid}}button{font:600 14px sans-serif;padding:8px 16px;border-radius:10px;border:0;background:#6d28d9;color:#fff;margin-bottom:12px}</style></head><body>
+  <button onclick="print()">${esc(t('Печать'))}</button><h1>${esc(t('Склад'))} · ${esc(title)}</h1><div class="m">${fmtD(d)} · ${rows.length} ${esc(t('позиций'))}</div>
+  <table><thead><tr><th>${esc(t('Название (иврит)'))}</th><th>${esc(t('Название (English)'))}</th><th>${esc(t('Остаток'))}</th><th>${esc(t('Ближайший срок'))}</th></tr></thead><tbody>${body}</tbody></table>
+  <script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();
 };
