@@ -237,6 +237,7 @@ let TIERS=new Set();
 const isTier=it=>!!it&&TIERS.has(it.id);
 let NOSELL=new Set();
 const noSell=it=>!!it&&NOSELL.has(it.id);
+const noPrice=it=>!!it&&it.sell_price==null&&it.sell_unit==null;
 async function setNoSell(ids,on){const s=new Set(NOSELL);ids.forEach(id=>on?s.add(id):s.delete(id));await metaSave({__noSell:[...s]});NOSELL=s;if(typeof bumpGen==='function')bumpGen()}
 const inStock=it=>!!it&&!isTier(it);
 const noOrder=it=>it.order_qty===0;

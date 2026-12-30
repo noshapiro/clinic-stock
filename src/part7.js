@@ -67,7 +67,7 @@ function checkIssues(){
   });
   /* мехирон */
   st.forEach(it=>{
-    if(it.sell_price==null&&!noSell(it)&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
+    if(noPrice(it)&&!noSell(it)&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
       S.price.push({ns:1,its:tw?[it,tw]:[it],txt:tw?t('Нет цены для пациента. Похоже, это та же позиция, что «{n}» — там цена {p} ₪',{n:nm(tw),p:fmtN(tw.sell_price)}):t('Есть на складе, но нет цены для пациента'),
         fix:tw&&isAdmin?{l:t('Объединить с «{n}» (цена сохранится)',{n:nm(tw)}),f:()=>mergePair(tw.id,it.id)}:null})}
     else if(it.sell_price!=null&&it.buy_price!=null&&+it.sell_price<+it.buy_price)S.price.push({its:[it],txt:t('Цена для пациента ₪{s} ниже закупки ₪{b}',{s:fmtM(it.sell_price),b:fmtM(it.buy_price)})});
@@ -138,7 +138,7 @@ $('chkSum').addEventListener('click',e=>{if(e.target.closest('[data-chign]')){ch
 /* ===== Массовый ввод цен для пациента ===== */
 let bpIds=[],bpEdits={};
 function openBulkPrice(){
-  bpIds=(checkData&&checkData.price||[]).map(x=>x.its[0]).filter(it=>it&&it.sell_price==null&&!noSell(it)).sort((a,b)=>grpIdx(a.grp)-grpIdx(b.grp)||byNameU(a,b)).map(it=>it.id);
+  bpIds=(checkData&&checkData.price||[]).map(x=>x.its[0]).filter(it=>noPrice(it)&&!noSell(it)).sort((a,b)=>grpIdx(a.grp)-grpIdx(b.grp)||byNameU(a,b)).map(it=>it.id);
   bpEdits={};$('bpQ').value='';renderBulkPrice();$('bpDlg').hidden=false;setTimeout(()=>{const f=$('bpBody').querySelector('input');if(f)f.focus()},50);
 }
 function renderBulkPrice(){
