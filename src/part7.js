@@ -5,7 +5,8 @@ const GUESS=[
   ['Вакцины',/vacc|nobivac|purevax|felocell|rabisin|חיסון|вакцин/i],
   ['Расходные материалы',/syring|needle|glove|catheter|gauze|tape|bandage|swab|tube|collar|מזרק|מחט|כפפ|קטטר|גזה|פלסטר|תחבוש|מבחנ|קולר|שקיות|כוסות|נייר/i],
   ['Мази и наружные',/oint|cream|gel\b|spray|shampoo|משחה|משחת|קרם|ג'ל|ספריי|שמפו|мазь|крем/i],
-  ['Капли и жидкости',/drop|solution|suspension|syrup|oral|ear|eye|טיפות|תמיסה|תרחיף|סירופ|капл/i],
+  ['Сиропы',/syrup|oral ?susp|oral ?solution|oil ?susp|propalin|סירופ|סוספנסיה|תרחיף|דרך הפה|сироп/i],
+  ['Капли и жидкости',/drop|solution|ear|eye|טיפות|תמיסה|капл/i],
   ['Инъекции',/inj|vial|ampoule|\/ml|mg\/ml|זריק|אמפול|инъек/i],
   ['Таблетки и капсулы',/\btab|tablet|caps|chew|\bmg\b|טבל|כמוס|כדור|таб|капс/i],
 ];

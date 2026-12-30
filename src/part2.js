@@ -25,7 +25,7 @@ const t=(s,v)=>{let r=(lang==='he'&&HE[s])||s;if(v)r=r.replace(/\{(\w+)\}/g,(_,k
 const U_HE={'таб':'טב׳','таб.':'טב׳','капс':'כמ׳','капс.':'כמ׳','амп':'אמפ׳','амп.':'אמפ׳','мл':'מ״ל','г':'גר׳','шт':'יח׳','шт.':'יח׳','флак':'בקב׳','флак.':'בקב׳','фл.':'בקב׳','доз':'מנות','пипетка':'פיפטה','уп.':'אר׳','уп':'אר׳','кг':'ק״ג','л':'ל׳'};
 const uL=u=>{u=u||'шт';return lang==='he'?(U_HE[u]||U_HE[String(u).toLowerCase()]||u):u};
 const PK=()=>lang==='he'?'אר׳':'уп.';
-const GROUPS=['Корма','Таблетки и капсулы','Инъекции','Вакцины','Капли и жидкости','Мази и наружные','Блохи и клещи','Добавки и витамины','Расходные материалы','Прочее'];
+const GROUPS=['Корма','Таблетки и капсулы','Инъекции','Вакцины','Капли и жидкости','Сиропы','Мази и наружные','Блохи и клещи','Добавки и витамины','Расходные материалы','Прочее'];
 const gL=g=>t(GROUPS.includes(g)?g:'Прочее');
 const grpOpts=sel=>GROUPS.map(g=>`<option value="${esc(g)}"${g===(GROUPS.includes(sel)?sel:'Прочее')?' selected':''}>${esc(t(g))}</option>`).join('');
 const FOOD_RE=/hill['’]?s|הילס|royal\s*canin|רויאל\s*קני|purina|pro\s*plan|פורינה|\bspecific\b|ספסיפיק|farmina|פרמינה|פארמינה|\bmonge\b|\bacana\b|orijen|\bbrit\b|vet\s*life|prescription\s*diet|veterinary\s*diet|(^|[^a-z])[a-z]\s*\/\s*d([^a-z]|$)|gastro\s*intestinal|gastrointestinal|urinary\s*s\/?o|hypoallergenic|anallergenic|satiety|renal\s*select|early\s*renal|recovery\s*can|metabolic|derm\s*defense|פחית|שימורים|מזון|פאוץ|תבשיל|\bpouch\b|\bcans?\b|корм/i;
