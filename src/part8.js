@@ -32,9 +32,14 @@ async function fxApply(f,i){
     if(items[k.id]&&r2(final-items[k.id].qty))await move(k.id,r2(final-items[k.id].qty),'adjust','',t('Исправление данных'));
   }
 }
+/* отклонённые исправления (хранятся в этом браузере) */
+const fxKey=f=>JSON.stringify([f.t,f.he||'',f.en||'',f.keep&&f.keep.he||'',f.drop&&f.drop.he||'',f.v||f.u||f.nhe||'']);
+let fxRej=(()=>{try{return new Set(JSON.parse(localStorage.getItem('fxIgnore')||'[]'))}catch(_){return new Set()}})();
+const fxSaveRej=()=>{try{localStorage.setItem('fxIgnore',JSON.stringify([...fxRej]))}catch(_){}};
+const fxSt=f=>{const s=fxState(f);return s==='todo'&&fxRej.has(fxKey(f))?'rej':s};
 function renderFixes(){
   setTimeout(()=>{const a=$('fxAllSel');if(a)a.indeterminate=a.dataset.mixed==='1'},0);
-  const st=FIXES.map(fxState),todo=st.filter(s=>s==='todo').length;
+  const st=FIXES.map(fxSt),todo=st.filter(s=>s==='todo').length,nRej=st.filter(s=>s==='rej').length;
   if(!fxSel)fxSel=FIXES.map(f=>f.on!==false);
   const nm2=r=>{const it=fxFind(r);return it?`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(r.he)}</span> <span class="muted">· ${esc(r.en)}</span></button>`:`<span dir="auto">${esc(r.he)}</span>`};
   $('fxBox').hidden=!isAdmin;if(!isAdmin)return;
@@ -42,23 +47,26 @@ function renderFixes(){
     <p class="small muted" style="margin:0 0 6px">${esc(t('Я проверила все позиции из выгрузки и описания препаратов в интернете. Отметьте, что применить; после применения строка станет «готово».'))}</p>
     ${todo?(()=>{const idx=FIXES.map((f,i)=>i).filter(i=>st[i]==='todo'),on=idx.filter(i=>fxSel[i]).length;
       return `<div class="chk-r" style="border-top:0"><label class="chk" style="flex:none"><input type="checkbox" id="fxAllSel"${on===idx.length?' checked':''}${on&&on<idx.length?' data-mixed="1"':''}> <b>${esc(t('Выделить все'))}</b></label><span class="muted small">${esc(t('отмечено {n} из {m}',{n:on,m:idx.length}))}</span></div>`})():''}
-    ${FIXES.map((f,i)=>{const s=st[i];if(s==='done'&&!fxShowAll)return '';
+    ${FIXES.map((f,i)=>{const s=st[i];if((s==='done'||s==='rej')&&!fxShowAll)return '';
       return `<div class="chk-r"><label class="chk" style="flex:none"><input type="checkbox" data-fx="${i}"${fxSel[i]&&s==='todo'?' checked':''}${s!=='todo'?' disabled':''}></label>
       <div style="min-width:0;flex:1 1 300px"><div class="small"><b>${esc(t(fxLabel[f.t]))}</b>${f.t==='grp'?' → '+esc(t(f.v)):f.t==='unit'?' → '+esc(uL(f.u))+(f.pp>1?', '+esc(t('в упаковке'))+' '+f.pp:''):f.t==='en'?' → '+esc(f.v):f.t==='ren'?' → '+esc(f.nhe)+' · '+esc(f.nen):''}</div>
         ${f.t==='merge'?`${esc(t('оставить'))}: ${nm2(f.keep)}<br>${esc(t('убрать'))}: ${nm2(f.drop)}`:nm2(f)}
         <div class="small muted">${esc(f.why)}</div></div>
       ${f.t==='merge'&&s==='todo'?`<select data-fxm="${i}"><option value="sum"${(fxMode[i]||(f.mode==='ask'?'max':f.mode))==='sum'?' selected':''}>${esc(t('сложить остатки'))}</option><option value="max"${(fxMode[i]||(f.mode==='ask'?'max':f.mode))==='max'?' selected':''}>${esc(t('не складывать (это одно и то же)'))}</option></select>`:''}
-      <span class="chip ${s==='done'?'c-ok':s==='missing'?'':'c-amber'}">${esc(t(s==='done'?'готово':s==='missing'?'не найдено':'нужно'))}</span></div>`}).join('')}
-    <button class="astext" id="fxAll">${esc(t(fxShowAll?'Скрыть готовые':'Показать готовые'))}</button>`;
+      <span class="chk-acts">${s==='todo'?`<button class="s pri" data-fxone="${i}">✓ ${esc(t('Применить'))}</button><button class="s" data-fxrej="${i}">✕ ${esc(t('Отклонить'))}</button>`:s==='rej'?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-fxun="${i}">${esc(t('Вернуть'))}</button>`:`<span class="chip ${s==='done'?'c-ok':''}">${esc(t(s==='done'?'готово':'не найдено'))}</span>`}</span></div>`}).join('')}
+    <button class="astext" id="fxAll">${esc(t(fxShowAll?'Скрыть готовые и отклонённые':'Показать готовые и отклонённые'))}${nRej?' ('+t('отклонено: {n}',{n:nRej})+')':''}</button>`;
 }
 let fxShowAll=false;
 document.addEventListener('change',e=>{
-  if(e.target.id==='fxAllSel'&&fxSel){const v=e.target.checked;FIXES.forEach((f,i)=>{if(fxState(f)==='todo')fxSel[i]=v});renderFixes();return}
+  if(e.target.id==='fxAllSel'&&fxSel){const v=e.target.checked;FIXES.forEach((f,i)=>{if(fxSt(f)==='todo')fxSel[i]=v});renderFixes();return}
   const c=e.target.closest&&e.target.closest('[data-fx]');if(c&&fxSel){fxSel[+c.dataset.fx]=c.checked;renderFixes()}const m=e.target.closest&&e.target.closest('[data-fxm]');if(m)fxMode[+m.dataset.fxm]=m.value});
 document.addEventListener('click',async e=>{
   if(e.target.closest('#fxAll')){fxShowAll=!fxShowAll;renderFixes();return}
+  const rj=e.target.closest('[data-fxrej],[data-fxun]');if(rj){const f=FIXES[+(rj.dataset.fxrej??rj.dataset.fxun)],k=fxKey(f);
+    if(rj.dataset.fxrej!=null){fxRej.add(k);fxSaveRej();renderFixes();toast(t('Исправление отклонено'),{acts:[{label:t('Отменить'),fn:()=>{fxRej.delete(k);fxSaveRej();renderFixes()}}]})}else{fxRej.delete(k);fxSaveRej();renderFixes()}return}
+  const one=e.target.closest('[data-fxone]');if(one){const i=+one.dataset.fxone;one.disabled=true;try{await fxApply(FIXES[i],i);await loadAll();toast(t('Исправлено'))}catch(err){fail('Не удалось',err);one.disabled=false}if(view==='check')renderCheck();return}
   const b=e.target.closest('#fxGo');if(!b)return;
-  const list=FIXES.map((f,i)=>[f,i]).filter(([f,i])=>fxSel[i]&&fxState(f)==='todo');if(!list.length)return;
+  const list=FIXES.map((f,i)=>[f,i]).filter(([f,i])=>fxSel[i]&&fxSt(f)==='todo');if(!list.length)return;
   if(!confirm(t('Применить {n} исправлений?',{n:list.length})))return;
   b.disabled=true;let n=0,errs=0;
   for(const [f,i] of list){try{await fxApply(f,i);n++}catch(err){errs++;console.error(err)}}
