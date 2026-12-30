@@ -4,8 +4,9 @@ const FIXES=[{"t":"grp","he":"10 מ\"ג ליברלה","en":"Librela, 10 mg","v":
 const fxFind=r=>{const all=Object.values(items);return all.find(it=>heOf(it)===r.he&&(enOf(it)||'')===r.en)||all.find(it=>heOf(it)===r.he)||all.find(it=>it.name===r.he)||null};
 const fxLabel={grp:'Категория',unit:'Единица и упаковка',en:'Английское название',merge:'Одна и та же позиция'};
 function fxState(f){
-  if(f.t==='merge'){const k=fxFind(f.keep),d=fxFind(f.drop);if(!k)return 'missing';return d?'todo':'done'}
-  const it=fxFind(f);if(!it)return 'missing';
+  if(f.t==='merge'){const k=fxFind(f.keep),d=fxFind(f.drop);if(!d)return 'done';return k?'todo':'missing'}
+  /* позиции нет — значит, её уже объединили с другой: исправление больше не нужно */
+  const it=fxFind(f);if(!it)return 'done';
   if(f.t==='grp')return grpOf(it)===f.v?'done':'todo';
   if(f.t==='unit')return normUnit(it.unit)===f.u&&(+it.per_pack||1)===f.pp?'done':'todo';
   if(f.t==='en')return enOf(it)?'done':'todo';
