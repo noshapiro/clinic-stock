@@ -70,12 +70,17 @@ const fmtP=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'
 const FLEA='Блохи и клещи';
 const FLEA_RE=/simparica|סימפר[י]?קה|nex\s*-?gard|נקסג[א]?רד|seresto|סרסטו|bravecto|ברב[ו]?קטו|ברווקטו|stronghold|סטרונג\s*הולד|сим?парик|нексгард|сересто|бравекто|стронгхолд/i;
 const isFlea=it=>FLEA_RE.test([it.name,it.name_he,it.name_en].filter(Boolean).join(' '));
-const fix=it=>({...it,...(it.grp!=='Корма'&&it.species!=='-'&&isFood(it)?{grp:'Корма',_grpFix:true}:isFlea(it)&&it.grp!==FLEA?{grp:FLEA,_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),...('sell_unit' in it?{sell_unit:money(it.sell_unit)}:{}),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
+/* килограммы бывают только у кормов: у остальных (Бравекто 10-20 кг и т.п.) «кг» — это весовая категория животного, а считаются они упаковками */
+const KG_RE=/^\s*(кг|kg|ק\s*["״']?\s*ג)\s*\.?\s*$/i;
+const fixUnit=it=>KG_RE.test(it.unit||'')&&(+it.per_pack||1)<=1&&!isFood(it)&&it.grp!=='Корма'?{unit:'уп.',_unitFix:true}:{};
+const fix=it=>({...it,...fixUnit(it),...(it.grp!=='Корма'&&it.species!=='-'&&isFood(it)?{grp:'Корма',_grpFix:true}:isFlea(it)&&it.grp!==FLEA?{grp:FLEA,_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),...('sell_unit' in it?{sell_unit:money(it.sell_unit)}:{}),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
 async function loadAll(){
   const [a,b]=await Promise.all([sb.from('items').select('*'),sb.from('receipts').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(300)]);
   if(a.error){$('invBody').innerHTML=`<div class="empty err">${esc(t('Ошибка загрузки'))}: ${esc(a.error.message)}</div>`;return}
   items={};for(const it of a.data)items[it.id]=fix(it);
   const gfix={};Object.values(items).filter(it=>it._grpFix).forEach(it=>(gfix[it.grp]=gfix[it.grp]||[]).push(it.id));
+  const ufix=Object.values(items).filter(it=>it._unitFix).map(it=>it.id);
+  if(ufix.length)sb.from('items').update({unit:'уп.'}).in('id',ufix).then(({error})=>{if(!error)ufix.forEach(id=>{if(items[id])delete items[id]._unitFix})});
   Object.entries(gfix).forEach(([g,ids])=>sb.from('items').update({grp:g}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])delete items[id]._grpFix})}));
   receipts=b.data||[];
   const [bt,mv,sp,lc]=await Promise.all([

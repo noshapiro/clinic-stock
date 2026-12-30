@@ -43,7 +43,7 @@ function renderStock(){
   $('chips').innerHTML=chip('all',t('Все')+' · '+list.length)+(nLow?chip('low',t('Мало')+' · '+nLow,'lowp'):'')+(nExp?chip('exp',t('Скоро срок')+' · '+nExp):'')+present.map(g=>chip(g,t(g))).join('');
   let rows=list.filter(it=>(!q||[it.name,it.name_he,it.name_en,it.barcode].some(v=>norm(v).includes(q)))
     &&(stockFilter==='all'||(stockFilter==='low'&&isLow(it))||(stockFilter==='exp'&&(()=>{const e=nearExp(it);return e&&e<=s})())||gkey(it)===stockFilter));
-  const byName=(a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru');
+  const byName=(a,b)=>String(heOf(a)||a.name||'').localeCompare(String(heOf(b)||b.name||''),'he',{numeric:true,sensitivity:'base'});
   if(mode==='grp')rows.sort((a,b)=>(GROUPS.indexOf(gkey(a))-GROUPS.indexOf(gkey(b)))||byName(a,b));
   else if(mode==='exp')rows.sort((a,b)=>(nearExp(a)||'9999').localeCompare(nearExp(b)||'9999')||byName(a,b));
   else if(mode==='old'||mode==='new'){const dir=mode==='old'?1:-1;rows.sort((a,b)=>{if(!a.last_in&&!b.last_in)return byName(a,b);if(!a.last_in)return 1;if(!b.last_in)return -1;return (a.last_in<b.last_in?-1:a.last_in>b.last_in?1:0)*dir||byName(a,b)})}
