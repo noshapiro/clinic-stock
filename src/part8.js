@@ -143,7 +143,7 @@ async function supMoveItems(ids,to){
   return prev;
 }
 async function supUndo(prev){const by={};prev.forEach(([id,s])=>(by[s||'']=by[s||'']||[]).push(id));for(const [s,ids] of Object.entries(by)){await sb.from('items').update({supplier:s||null}).in('id',ids);ids.forEach(id=>{if(items[id])items[id].supplier=s||null})}renderSupMgr();renderView()}
-function supTarget(){const v=$('supTo').value;if(v==='__new'){const n=$('supToNew').value.trim();if(!n){toast(t('Введите название нового поставщика'),{err:true});return undefined}return canonSup(n)}return v}
+function supTarget(){if(!$('supTo'))return '';const v=$('supTo').value;if(v==='__new'){const n=$('supToNew').value.trim();if(!n){toast(t('Введите название нового поставщика'),{err:true});return undefined}return canonSup(n)}return v}
 function openSupMgr(){if(!isAdmin){toast(t('Только для администратора'),{err:true});return}supMode=null;renderSupMgr();$('supMgrDlg').hidden=false}
 document.addEventListener('click',async e=>{
   if(e.target.closest('[data-supmgr]'))return openSupMgr();
@@ -167,7 +167,7 @@ document.addEventListener('click',async e=>{
     if(del&&!confirm(t('Удалить поставщика «{n}»?',{n:from})+(ids.length?'\n'+t('{k} поз. перейдут к: {to}',{k:ids.length,to:to||t('без поставщика')}):'')))return;
     b.disabled=true;
     try{await supEnsure(to);const prev=ids.length?await supMoveItems(ids,to):[];
-      if(del){const vars=Object.keys(suppliers).filter(x=>canonSup(x)===from);const {error}=await sb.from('suppliers').delete().in('name',vars.length?vars:[from]);if(error)throw error;vars.forEach(x=>delete suppliers[x]);delete suppliers[from]}
+      if(del){const vars=[...new Set([from,...Object.keys(suppliers).filter(x=>canonSup(x)===from)])];const {error}=await sb.from('suppliers').delete().in('name',vars);if(error)throw error;vars.forEach(x=>delete suppliers[x]);delete suppliers[from]}
       supMode=null;renderSupMgr();renderView();
       toast(del?t('Поставщик удалён')+': '+from:t('Перенесено {k} поз.: {a} → {b}',{k:ids.length,a:from,b:to||t('без поставщика')}),{acts:!del&&prev.length?[{label:t('Отменить'),fn:()=>supUndo(prev)}]:[]});
     }catch(err){fail('Не удалось',err);b.disabled=false}return}
