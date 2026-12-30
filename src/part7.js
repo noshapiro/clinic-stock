@@ -92,10 +92,7 @@ $('chkBody').addEventListener('click',async e=>{
     const score=it=>(it.qty>0?4:0)+(it.sell_price!=null?2:0)+(it.supplier?1:0)+(enOf(it)?1:0);
     const keep=picked.slice().sort((a,b)=>score(b)-score(a))[0];
     const drops=picked.filter(it=>it.id!==keep.id);
-    if(!confirm(t('Объединить {n} позиции в одну?',{n:picked.length})+'\n\n'+t('Оставить')+': '+nm(keep)+'\n'+t('Убрать')+': '+drops.map(nm).join(', ')+'\n\n'+t('Остатки сложатся, мехирон и история перейдут в оставшуюся позицию.')))return;
-    mg.disabled=true;
-    try{for(const d of drops)if(items[d.id])await mergePair(keep.id,d.id);await loadAll();await bindRow(x.row,keep.id);toast(t('Объединено')+': '+nm(items[keep.id]||keep));renderCheck()}
-    catch(err){fail('Не удалось',err);mg.disabled=false}return}
+    openMerge(picked.map(it=>it.id),{force:true,prefer:keep.id,after:async keepId=>{await loadAll();await bindRow(x.row,keepId);renderCheck()}});return}
   const bd=e.target.closest('[data-chbind]');if(bd){const [k,i]=bd.dataset.chbind.split(':'),x=checkData[k][+i];const chs=[...bd.closest('.chk-r').querySelectorAll('input[data-lbc]:checked')];
     if(!chs.length){toast(t('Отметьте, какая позиция склада — это строка списка'),{err:true});return}
     const sel=chs[0];

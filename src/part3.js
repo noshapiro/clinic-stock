@@ -45,7 +45,7 @@ function renderStock(){
   let rows=list.filter(it=>(!q||[it.name,it.name_he,it.name_en,it.barcode].some(v=>norm(v).includes(q)))
     &&(stockFilter==='all'||(stockFilter==='low'&&isLow(it))||(stockFilter==='exp'&&(()=>{const e=nearExp(it);return e&&e<=s})())||gkey(it)===stockFilter));
   stockShown=()=>rows;
-  const byName=(a,b)=>String(heOf(a)||a.name||'').localeCompare(String(heOf(b)||b.name||''),'he',{numeric:true,sensitivity:'base'});
+  const byName=byNameU;
   if(mode==='grp')rows.sort((a,b)=>(GROUPS.indexOf(gkey(a))-GROUPS.indexOf(gkey(b)))||byName(a,b));
   else if(mode==='sup')rows.sort((a,b)=>{const x=canonSup(a.supplier||''),y=canonSup(b.supplier||'');return (!x&&y?1:x&&!y?-1:x.localeCompare(y))||byName(a,b)});
   else if(mode==='exp')rows.sort((a,b)=>(nearExp(a)||'9999').localeCompare(nearExp(b)||'9999')||byName(a,b));
@@ -374,7 +374,7 @@ function loadFacts(){try{cFacts=JSON.parse(localStorage.getItem(cKey())||'{}')}c
 function saveFacts(){try{localStorage.setItem(cKey(),JSON.stringify(cFacts))}catch(_){}}
 function cItems(){
   const list=Object.values(items).filter(inStock);
-  return list.filter(it=>cGroup==='all'||(GROUPS.includes(it.grp)?it.grp:'Прочее')===cGroup).sort((a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru'));
+  return list.filter(it=>cGroup==='all'||(GROUPS.includes(it.grp)?it.grp:'Прочее')===cGroup).sort(byNameU);
 }
 function factPcs(it){const f=cFacts[it.id];if(!f||f.v===''||f.v==null)return null;const v=num(f.v);if(v==null)return null;return f.pk&&it.per_pack>1?v*it.per_pack:v}
 function renderCount(){
@@ -458,7 +458,7 @@ function renderOrder(){
   const showExp=expHtml;
   const by={};list.forEach(it=>{const k=it.supplier||'';(by[k]=by[k]||[]).push(it)});
   $('orderBody').innerHTML=Object.keys(by).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b)).map(sup=>{
-    const rows=by[sup].sort((a,b)=>nm(a).localeCompare(nm(b)));
+    const rows=by[sup].sort(byNameU);
     const s=suppliers[sup]||{},sum=rows.reduce((x,it)=>x+(it.buy_price||0)*suggest(it),0);
     const chan=s.channel==='email'?t('Заказ по почте'):s.channel==='other'?t('Другой способ'):t('Заказ по WhatsApp');
     return `<section class="card" data-sup="${esc(sup)}">

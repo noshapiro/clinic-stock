@@ -47,13 +47,16 @@ function mergeChoice(it){
     <span><b style="color:var(--ink)">${esc(it.name)}</b>${en?`<br><span class="muted">${esc(en)}</span>`:''}<br><span class="muted">${esc(t('Остаток'))}: ${fmtN(it.qty)} · ${esc(t('закупка'))} ${it.buy_price??'—'} · ${esc(t('пациенту'))} ${it.sell_price??'—'}</span></span>
   </label>`;
 }
-function openMerge(fromIds){
-  const ids=(Array.isArray(fromIds)?fromIds:priceIds).filter(id=>picked.has(id)&&items[id]);
-  if(ids.length<2)return;mergeIds=ids;
+let mergeAfter=null;
+function openMerge(fromIds,opt={}){
+  const ids=(Array.isArray(fromIds)?fromIds:priceIds).filter(id=>(opt.force||picked.has(id))&&items[id]);
+  if(ids.length<2)return;mergeIds=ids;mergeAfter=opt.after||null;
   const pair=ids.map(id=>items[id]);
   const score=it=>(isHe(it.name)?1:0)+(it.qty>0?4:0)+(it.sell_price!=null?2:0)+(it.supplier?1:0)+(enOf(it)?1:0);
-  const prefer=pair.slice().sort((a,b)=>score(b)-score(a))[0];
-  $('mergeChoices').innerHTML=`<p class="muted">${esc(t('Какое название оставить:'))}</p>`+pair.map(mergeChoice).join('')+`<p class="small muted">${esc(t('Остатки сложатся; мехирон, партии и история перейдут в оставшуюся позицию. Отменить объединение нельзя.'))}</p>`;
+  const prefer=(opt.prefer&&items[opt.prefer])||pair.slice().sort((a,b)=>score(b)-score(a))[0];
+  $('mergeChoices').innerHTML=`<p class="muted">${esc(t('Какое название оставить:'))}</p>`+pair.map(mergeChoice).join('')+`<div style="display:grid;gap:6px;margin:10px 0 4px"><label class="small"><b>${esc(t('Название (иврит)'))}</b><input id="mgHe" dir="auto" style="width:100%"></label><label class="small"><b>${esc(t('Название (English)'))}</b><input id="mgEn" dir="ltr" style="width:100%"></label></div>`+`<p class="small muted">${esc(t('Остатки сложатся; мехирон, партии и история перейдут в оставшуюся позицию. Отменить объединение нельзя.'))}</p>`;
+  const fillNm=()=>{const k=items[$('mergeChoices').querySelector('input[name=mergeKeep]:checked')?.value];if(k){$('mgHe').value=heOf(k)||k.name||'';$('mgEn').value=enOf(k)||''}};
+  $('mergeChoices').querySelectorAll('input[name=mergeKeep]').forEach(r=>r.onchange=fillNm);setTimeout(fillNm,0);
   const radio=$('mergeChoices').querySelector(`input[value="${prefer.id}"]`);if(radio)radio.checked=true;
   $('mergeDlg').hidden=false;
 }
@@ -66,7 +69,10 @@ $('mergeOk').onclick=async()=>{
   const drops=mergeIds.filter(id=>id!==keepId&&items[id]);
   if(!keepId||!drops.length)return;
   $('mergeOk').disabled=true;
-  try{for(const d of drops)await mergePair(keepId,d);drops.forEach(id=>picked.delete(id));picked.delete(keepId);$('mergeDlg').hidden=true;toast(t('Объединено в «{n}»: {k} поз.',{n:items[keepId]?nm(items[keepId]):'',k:drops.length+1}));renderView()}
+  const nhe=($('mgHe')&&$('mgHe').value||'').trim(),nen=($('mgEn')&&$('mgEn').value||'').trim();
+  try{for(const d of drops)await mergePair(keepId,d);
+    const k=items[keepId];if(k&&((nhe&&nhe!==heOf(k))||(nen!==enOf(k)))){const p={};if(nhe&&nhe!==heOf(k)){p.name_he=nhe;p.name=nhe}if(nen!==enOf(k))p.name_en=nen||null;await setField(keepId,p)}
+    drops.forEach(id=>picked.delete(id));picked.delete(keepId);$('mergeDlg').hidden=true;if(mergeAfter){const f=mergeAfter;mergeAfter=null;await f(keepId)}toast(t('Объединено в «{n}»: {k} поз.',{n:items[keepId]?nm(items[keepId]):'',k:drops.length+1}));renderView()}
   catch(e){fail('Не удалось объединить',e)}
   $('mergeOk').disabled=false;
 };
@@ -135,7 +141,7 @@ function foodSpecies(it){
 const BRANDS=["Hill's",'Royal Canin','Другое'],SPECIES=['Кошки','Собаки','Не указано'];
 function renderPrice(){
   const q=norm($('pq').value);priceQ=!!q;
-  const bySup=$('pSort').value==='sup',byNm=(a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru');
+  const bySup=$('pSort').value==='sup',byNm=byNameU;
   const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort(bySup?(a,b)=>{const x=canonSup(a.supplier||''),y=canonSup(b.supplier||'');return (!x&&y?1:x&&!y?-1:x.localeCompare(y))||byNm(a,b)}:byNm);
   $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам и на кошек и собак. Закупка — из накладной; цену для пациента за упаковку и за штуку вписывают вручную.')+' '+t('Чтобы перенести позицию в другую группу, перетащите строку на заголовок группы.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
   const row=it=>{

@@ -34,6 +34,9 @@ const REASONS=['На приёме','Просрочка','Брак','Другое
 const isHe=s=>/[\u0590-\u05FF]/.test(s||'');
 const heOf=it=>it.name_he||(isHe(it.name)?it.name:'');
 const enOf=it=>it.name_en||(!isHe(it.name)&&/[a-z]/i.test(it.name||'')?it.name:'');
+/* единый порядок по алфавиту: по английскому названию (оно везде «Бренд, детали»), числа — по значению */
+const sortKey=it=>{const en=enOf(it);return en?String(en).toLowerCase():String(heOf(it)||it.name||'')};
+const byNameU=(a,b)=>sortKey(a).localeCompare(sortKey(b),'en',{numeric:true,sensitivity:'base'});
 const nm=it=>lang==='he'?(heOf(it)||it.name):it.name;
 const alt=it=>{const a=lang==='he'?(enOf(it)||(it.name!==nm(it)?it.name:'')):(heOf(it)||enOf(it));return a&&a!==nm(it)?a:''};
 function applyStatic(){
