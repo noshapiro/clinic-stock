@@ -72,15 +72,26 @@ const FLEA_RE=/simparica|סימפר[י]?קה|nex\s*-?gard|נקסג[א]?רד|sere
 const isFlea=it=>FLEA_RE.test([it.name,it.name_he,it.name_en].filter(Boolean).join(' '));
 /* килограммы бывают только у кормов: у остальных (Бравекто 10-20 кг и т.п.) «кг» — это весовая категория животного, а считаются они упаковками */
 const KG_RE=/^\s*(кг|kg|ק\s*["״']?\s*ג)\s*\.?\s*$/i;
-const fixUnit=it=>KG_RE.test(it.unit||'')&&(+it.per_pack||1)<=1&&!isFood(it)&&it.grp!=='Корма'?{unit:'уп.',_unitFix:true}:{};
+/* единицы приводятся к одному списку: упаковки, штуки (амп, таб, капс…), мл, граммы/кг (для кормов и фасовки) */
+const UNIT_OK=['','шт','уп.','таб','капс','амп','флак.','доз','пипетка','мл','г','кг','л'];
+const UNIT_MAP=[[/^(шт\.?|штук[аи]?|יח[׳'"]?|יחיד(ה|ות)|pcs?|units?|unit|piece|ea)$/i,'шт'],[/^(уп\.?|упак(овка|овки)?|пач(ка|ки)|короб(ка|ки)|банк[аи]|אר[׳']?|אריז(ה|ות)|קופס(ה|אות)|קרטון|pack|packs|box|boxes|pkg|can)$/i,'уп.'],
+  [/^(таб\.?|табл\.?|таблет(ка|ки|ок)|טב[׳']?|טבלי(ה|ות)|כדור(ים)?|tabs?|tablets?)$/i,'таб'],[/^(капс\.?|капсул[аы]?|כמ[׳']?|כמוס(ה|ות)|caps?|capsules?)$/i,'капс'],
+  [/^(амп\.?|ампул[аы]?|אמפ[׳']?|אמפול(ה|ות)|amps?|ampoules?|ampules?)$/i,'амп'],[/^(флак\.?|фл\.?|флакон[ы]?|בקב[׳']?|בקבוק(ים)?|בקבוקון|vials?|bottles?|btl)$/i,'флак.'],
+  [/^(доз[аы]?|מנ(ה|ות)|doses?)$/i,'доз'],[/^(пипетк[аи]|פיפט(ה|ות)|pipettes?)$/i,'пипетка'],[/^(мл|מ\s*["״']?\s*ל|ml|cc)$/i,'мл'],
+  [/^(г|гр\.?|грамм[ы]?|גר[׳']?|גרם|g|gr|grams?)$/i,'г'],[/^(кг|ק\s*["״']?\s*ג|kg|kilo)$/i,'кг'],[/^(л|литр[ы]?|ליטר|l|liters?)$/i,'л']];
+const normUnit=u=>{u=String(u||'').trim();if(UNIT_OK.includes(u))return u;const m=UNIT_MAP.find(([re])=>re.test(u));return m?m[1]:u};
+const fixUnit=it=>{let u=normUnit(it.unit);
+  /* килограммы/граммы без фасовки у некормовых позиций — это весовая категория животного (Бравекто 10-20 кг), считаем упаковками */
+  if((u==='кг'||u==='г')&&(+it.per_pack||1)<=1&&!isFood(it)&&it.grp!=='Корма')u='уп.';
+  return u!==(it.unit||'')?{unit:u,_unitFix:true}:{}};
 const fix=it=>({...it,...fixUnit(it),...(it.grp!=='Корма'&&it.species!=='-'&&isFood(it)?{grp:'Корма',_grpFix:true}:isFlea(it)&&it.grp!==FLEA?{grp:FLEA,_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),...('sell_unit' in it?{sell_unit:money(it.sell_unit)}:{}),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
 async function loadAll(){
   const [a,b]=await Promise.all([sb.from('items').select('*'),sb.from('receipts').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(300)]);
   if(a.error){$('invBody').innerHTML=`<div class="empty err">${esc(t('Ошибка загрузки'))}: ${esc(a.error.message)}</div>`;return}
   items={};for(const it of a.data)items[it.id]=fix(it);
   const gfix={};Object.values(items).filter(it=>it._grpFix).forEach(it=>(gfix[it.grp]=gfix[it.grp]||[]).push(it.id));
-  const ufix=Object.values(items).filter(it=>it._unitFix).map(it=>it.id);
-  if(ufix.length)sb.from('items').update({unit:'уп.'}).in('id',ufix).then(({error})=>{if(!error)ufix.forEach(id=>{if(items[id])delete items[id]._unitFix})});
+  const ufix={};Object.values(items).filter(it=>it._unitFix).forEach(it=>(ufix[it.unit]=ufix[it.unit]||[]).push(it.id));
+  Object.entries(ufix).forEach(([u,ids])=>sb.from('items').update({unit:u}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])delete items[id]._unitFix})}));
   Object.entries(gfix).forEach(([g,ids])=>sb.from('items').update({grp:g}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])delete items[id]._grpFix})}));
   receipts=b.data||[];
   const [bt,mv,sp,lc]=await Promise.all([

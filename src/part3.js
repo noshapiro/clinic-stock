@@ -210,7 +210,7 @@ function openEdit(id){
   cur=items[id];if(!cur)return;
   $('dlgT').textContent=nm(cur);
   $('eName').value=cur.name;$('eHe').value=cur.name_he||'';$('eEn').value=cur.name_en||'';$('eGrp').innerHTML=grpOpts(cur.grp);
-  $('ePer').value=cur.per_pack||1;$('eUnit').value=cur.unit||'';$('ePacks').value=r2(packsOf(cur));$('eQty').value=r2(cur.qty);
+  $('ePer').value=cur.per_pack||1;{const cu=normUnit(cur.unit);$('eUnit').innerHTML=UNIT_OK.filter(u=>u!=='').map(u=>`<option value="${esc(u)}">${esc(uL(u))}</option>`).join('')+(UNIT_OK.includes(cu)?'':`<option value="${esc(cu)}">${esc(cu)}</option>`);$('eUnit').value=cu||'шт';}$('ePacks').value=r2(packsOf(cur));$('eQty').value=r2(cur.qty);
   $('eMin').value=cur.min_packs||'';$('eBuy').value=cur.buy_price??'';$('eSell').value=cur.sell_price??'';$('eSellU').value=cur.sell_unit??'';$('eSellUL').hidden=!('sell_unit' in cur);
   $('eSup').value=cur.supplier||'';$('eBar').value=cur.barcode||'';
   $('eSp').value=cur.species==='-'?'':(cur.species||'');$('eSpL').hidden=!('species' in cur);
@@ -226,7 +226,7 @@ $('eQty').oninput=()=>{const q=num($('eQty').value);if(q!=null)$('ePacks').value
 $('ePer').oninput=$('ePacks').oninput;
 $('eSave').onclick=async()=>{
   if(!cur)return;const prev={...cur};
-  const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:$('eUnit').value.trim(),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,...('sell_unit' in cur?{sell_unit:isAdmin?money($('eSellU').value):cur.sell_unit}:{}),supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
+  const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:normUnit($('eUnit').value),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,...('sell_unit' in cur?{sell_unit:isAdmin?money($('eSellU').value):cur.sell_unit}:{}),supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
   closeDlg();
   try{await saveItem(it);const u=pushUndo(t('изменение')+' «'+nm(it)+'»',{prev});toast(t('Сохранено')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});if(drawerId===it.id)renderDrawer()}
   catch(e){fail('Не удалось сохранить',e)}

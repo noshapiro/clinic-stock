@@ -40,6 +40,7 @@ function checkIssues(){
   /* единицы и остатки */
   all.forEach(it=>{
     if(it.qty<0)S.qty.push({its:[it],txt:t('Отрицательный остаток: {q}',{q:fmtN(it.qty)}),fix:{l:t('Поставить 0'),f:()=>move(it.id,-it.qty,'adjust',t('Проверка данных'),'')}});
+    if(!UNIT_OK.includes(it.unit||''))S.units.push({its:[it],txt:t('Непонятная единица «{u}» — выберите в карточке: уп., шт, таб, капс, амп, флак., мл, г, кг',{u:it.unit})});
     if(it.per_pack>1&&isPkU(it.unit))S.units.push({its:[it],txt:t('В упаковке {n}, но единица тоже «уп.» — остаток показывается непонятно',{n:fmtN(it.per_pack)}),fix:{l:t('Единица → шт'),f:()=>setField(it.id,{unit:''})}});
     if(hasV2&&inStock(it)){const bs=batches.filter(b=>b.item_id===it.id&&+b.qty>0),sum=bs.reduce((a,b)=>a+ +b.qty,0);
       if(bs.length&&r2(sum-it.qty)!==0)S.qty.push({its:[it],txt:t('По партиям {b}, а остаток {q} — сроки годности могут считаться неточно',{b:fmtN(sum),q:fmtN(it.qty)})});}
