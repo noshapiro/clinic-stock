@@ -106,6 +106,12 @@ body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
   <div id="supMgrBody"></div>
   <div class="acts"><button id="supMgrClose" data-i>Закрыть</button></div>
 </div></div>
+<div class="dlgw" id="bpDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="bpT" style="width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column">
+  <h3 id="bpT" data-i>Цены для пациента</h3>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><label class="search grow" style="flex:1"><input id="bpQ" type="search" placeholder="Поиск" data-ip="Поиск" autocomplete="off"></label><span class="small muted" id="bpN"></span></div>
+  <div style="overflow:auto;flex:1;border:1px solid var(--line);border-radius:10px"><table class="tb" id="bpTable" style="width:100%"><thead><tr><th data-i>Позиция</th><th data-i>Категория</th><th class="n" data-i>Закупка, ₪</th><th class="n" data-i>Пациенту за уп., ₪</th><th class="n" data-i>Пациенту за шт., ₪</th></tr></thead><tbody id="bpBody"></tbody></table></div>
+  <div class="acts"><button class="p" id="bpSave" data-i>Сохранить все</button><button id="bpClose" data-i>Отмена</button></div>
+</div></div>
 <div class="dlgw" id="qeDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="qeT" style="max-width:440px">
   <h3 id="qeT" dir="auto"></h3>
   <p class="muted small" id="qeNow"></p>
