@@ -67,7 +67,8 @@ function checkIssues(){
   });
   /* мехирон */
   st.forEach(it=>{
-    if(noPrice(it)&&!noSell(it)&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
+    const kd=tierKids(it);if(kd.length){if(!noSell(it))kd.filter(x=>noPrice(x)&&!noSell(x)).forEach(x=>S.price.push({ns:1,its:[x],txt:t('Нет цены для дозировки «{d}»',{d:doseLbl(x,it)})}));}
+    else if(noPrice(it)&&!noSell(it)&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
       S.price.push({ns:1,its:tw?[it,tw]:[it],txt:tw?t('Нет цены для пациента. Похоже, это та же позиция, что «{n}» — там цена {p} ₪',{n:nm(tw),p:fmtN(tw.sell_price)}):t('Есть на складе, но нет цены для пациента'),
         fix:tw&&isAdmin?{l:t('Объединить с «{n}» (цена сохранится)',{n:nm(tw)}),f:()=>mergePair(tw.id,it.id)}:null})}
     else if(it.sell_price!=null&&it.buy_price!=null&&+it.sell_price<+it.buy_price)S.price.push({its:[it],txt:t('Цена для пациента ₪{s} ниже закупки ₪{b}',{s:fmtM(it.sell_price),b:fmtM(it.buy_price)})});

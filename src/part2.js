@@ -134,6 +134,13 @@ async function loadAll0(){
     }catch(e){console.warn(e)}};
   await tierGroup('__mig_alizin',/alizin|אליזין|ализин/i,/vial|флакон|בקבוקון/i,{name_he:'אליזין זריקה בקבוקון 10 מ"ל',name_en:'Alizin, injection, vial 10 ml',grp:'Инъекции',unit:'флак.'},'אליזין|Alizin');
   await tierGroup('__mig_convenia',/convenia|קונבני|конвени/i,/vial|флакон|בקבוקון/i,{name_he:'קונבניה זריקה בקבוקון',name_en:'Convenia, injection, vial',grp:'Инъекции',unit:'флак.'},'קונבניה|Convenia');
+  if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_conv_px){
+    try{bumpGen();const v=items[BINDS['קונבניה|Convenia']]||Object.values(items).find(x=>!isTier(x)&&/convenia|קונבני/i.test([x.name_en,x.name_he].join(' ')));
+      if(v){const ks=tierKids(v),txt=x=>[x.name_en,x.name_he,x.name].join(' ');
+        const want=[[/(up to|עד|до)\s*7\b/i,'עד 7 ק"ג',170],[/7\s*[-–]\s*12/,'7–12 ק"ג',250]];
+        for(const [re,lbl,pr] of want){const k=ks.find(x=>re.test(txt(x)));
+          if(!k)await addTier(v,lbl,pr);else if(noPrice(k)){const {error}=await sb.from('items').update({sell_price:pr}).eq('id',k.id);if(error)throw error;k.sell_price=pr}}}
+      await metaSave({__mig_conv_px:new Date().toISOString()});bumpGen()}catch(e){console.warn(e)}}
   if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_advocate){
     const adv=Object.values(items).filter(it=>/advocate|אד[ו]?וו?קאט|אדבוקט|адвокат/i.test([it.name,it.name_he,it.name_en].join(' ')));
     try{for(const it of adv){const p={};if(it.supplier!==VETMARKET)p.supplier=VETMARKET;if(it.grp!==FLEA)p.grp=FLEA;if(Object.keys(p).length){const {error}=await sb.from('items').update(p).eq('id',it.id);if(error)throw error;Object.assign(it,p)}}
@@ -238,6 +245,21 @@ const isTier=it=>!!it&&TIERS.has(it.id);
 let NOSELL=new Set();
 const noSell=it=>!!it&&NOSELL.has(it.id);
 const noPrice=it=>!!it&&it.sell_price==null&&it.sell_unit==null;
+/* цены по дозе: строки «только мехирон», привязанные к складской позиции */
+const brandW=it=>{const m=String((it&&(it.name_en||it.name))||'').toLowerCase().match(/[a-z]{4,}/);return m?m[0]:''};
+let _kids={g:-1,m:null};
+function tierMap(){if(_kids.g===GEN&&_kids.m)return _kids.m;const m={},of=BINDS.__tierOf||{},byW={};
+  Object.values(items).forEach(x=>{if(isTier(x))return;const w=brandW(x);if(!w)return;const p=byW[w];if(!p||(+x.qty>0)>(+p.qty>0))byW[w]=x});
+  Object.values(items).forEach(x=>{if(!isTier(x))return;const pid=of[x.id]&&items[of[x.id]]?of[x.id]:(byW[brandW(x)]||{}).id;if(pid)(m[pid]=m[pid]||[]).push(x)});
+  const n0=x=>{const p=items[Object.keys(m).find(k=>m[k].includes(x))];const d=doseLbl(x,p).match(/\d+(?:[.,]\d+)?/);const l=doseLbl(x,p);return d?parseFloat(d[0].replace(',','.'))-(/(up to|עד|до|<)\s*\d/i.test(l)?0.5:0):1e9};Object.values(m).forEach(a=>a.sort((x,y)=>n0(x)-n0(y)||byNameU(x,y)));_kids={g:GEN,m};return m}
+const tierKids=it=>!it||isTier(it)?[]:(tierMap()[it.id]||[]);
+const tierParent=x=>{if(!isTier(x))return null;const m=tierMap();for(const id in m)if(m[id].includes(x))return items[id];return null};
+const pxOf=x=>x.sell_price!=null?'₪ '+fmtP(x.sell_price):x.sell_unit!=null?'₪ '+fmtP(x.sell_unit):'—';
+const doseLbl=(x,p)=>{const a=heOf(x)||x.name||'',b=p?heOf(p)||p.name||'':'';const r=b&&a.startsWith(b)?a.slice(b.length).trim():a;return r||a};
+async function addTier(p,label,price){
+  const row={name_he:(heOf(p)+' '+label).trim(),name_en:((enOf(p)||'')+' '+label).trim(),grp:p.grp,unit:p.unit||'',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:p.supplier||'',sell_price:price,updated_by:me};row.name=row.name_he;
+  const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;
+  const s=new Set(TIERS);s.add(x.id);await metaSave({__tiers:[...s],__tierOf:{...(BINDS.__tierOf||{}),[x.id]:p.id}});TIERS=s;bumpGen();return x}
 async function setNoSell(ids,on){const s=new Set(NOSELL);ids.forEach(id=>on?s.add(id):s.delete(id));await metaSave({__noSell:[...s]});NOSELL=s;if(typeof bumpGen==='function')bumpGen()}
 const inStock=it=>!!it&&!isTier(it);
 const noOrder=it=>it.order_qty===0;
