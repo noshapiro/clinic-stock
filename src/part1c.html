@@ -67,6 +67,7 @@ body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
     <label class="fld"><span data-i>Всего штук сейчас</span><input id="eQty" type="number" min="0" step="any"></label>
     <label class="fld"><span data-i>Мин. остаток (упак.)</span><input id="eMin" type="number" min="0" step="any"></label>
     <label class="fld"><span data-i>Штрихкод</span><input id="eBar" inputmode="numeric"></label>
+    <div class="fld" id="eListsW" style="grid-column:1/-1"><span data-i>Входит в списки обхода</span><div id="eLists" style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0"></div></div>
     <label class="fld"><span data-i>Закупка, ₪</span><input id="eBuy" inputmode="decimal"></label>
     <label class="fld"><span data-i>Пациенту за уп., ₪</span><input id="eSell" inputmode="decimal"></label>
     <label class="fld" id="eSellUL"><span data-i>Пациенту за шт., ₪</span><input id="eSellU" inputmode="decimal"></label>

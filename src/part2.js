@@ -194,7 +194,7 @@ async function saveItem(it){
   if(!isAdmin){delete row.sell_price;delete row.sell_unit}
   row.updated_at=new Date().toISOString();row.updated_by=me;
   const {error}=await sb.from('items').update(row).eq('id',it.id);if(error)throw error;
-  items[it.id]={...items[it.id],...row,id:it.id};renderView();
+  items[it.id]={...items[it.id],...row,id:it.id};delete items[it.id]._txt;delete items[it.id]._fold;bumpGen();renderView();
 }
 async function setField(id,patch){
   const {error}=await sb.from('items').update({...patch,updated_at:new Date().toISOString(),updated_by:me}).eq('id',id);

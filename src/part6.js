@@ -411,3 +411,20 @@ async function leAddItem(id){const it=items[id];if(!it||!leAddTo)return;
   const add=(BINDS.__listAdd||[]).filter(x=>!(x.l===leAddTo.l&&x.s===leAddTo.s&&bKey(x.r)===key)).concat([{l:leAddTo.l,s:leAddTo.s,r}]);
   await leSave({__listAdd:add,__listHide:lh,[key]:id});leAddTo=null;toast(t('Добавлено в список')+': '+nm(it));
 }
+
+/* в каких списках обхода позиция (строки, которые указывают только на неё) */
+function itemLists(it){const out={};if(!it||!it.id)return out;
+  ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>{if(r.ns)return;const m=rowMatches(r);if(m.length&&m[0].id===it.id)(out[L.id]=out[L.id]||[]).push({s:S.id,r})})));return out}
+const grpSec=(L,g)=>{const want=g==='Вакцины'||g==='Тесты'?'vac':g==='Корма'?'food':g==='Расходные материалы'||g==='Оборудование'?'cons':'drug';return (L.secs.find(S=>S.id===want)||L.secs.find(S=>S.id==='drug')||L.secs[0]).id};
+function renderItemLists(it){const have=it&&!it._new?itemLists(it):{};
+  $('eLists').innerHTML=ROUNDS.map(L=>`<label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-elist="${L.id}"${have[L.id]?' checked':''}> ${esc(t(L.t))}</label>`).join('');
+  $('eListsW').hidden=!isAdmin}
+async function saveItemLists(it){if(!isAdmin||!it||!it.id)return;
+  const want=new Set([...document.querySelectorAll('#eLists [data-elist]:checked')].map(c=>c.dataset.elist)),have=itemLists(it);
+  let add=(BINDS.__listAdd||[]).slice(),lh=new Set(BINDS.__listHide||[]),patch={},ch=false;
+  for(const L of ROUNDS){const inL=have[L.id]||[];
+    if(want.has(L.id)&&!inL.length){const he=heOf(it)||it.name,en=enOf(it)||it.name,r={ru:nm(it),he,en,grp:it.grp||'Прочее',kw:escRx(en||he)},sid=grpSec(L,it.grp);
+      add=add.filter(x=>!(x.l===L.id&&bKey(x.r)===bKey(r)));add.push({l:L.id,s:sid,r});lh.delete(L.id+'|'+sid+'|'+bKey(r));patch[bKey(r)]=it.id;ch=true}
+    if(!want.has(L.id)&&inL.length){for(const {s,r} of inL){const ai=add.findIndex(x=>x.l===L.id&&x.s===s&&bKey(x.r)===bKey(r));if(ai>=0)add.splice(ai,1);else lh.add(L.id+'|'+s+'|'+bKey(r))}ch=true}}
+  if(!ch)return;await metaSave({...patch,__listAdd:add,__listHide:[...lh]});applyListEdits();calcListed();
+}

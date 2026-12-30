@@ -199,6 +199,7 @@ function renderDrawer(){
     ${rest>0&&hasV2?`<tr><td class="muted">${esc(t('без партии'))}</td><td>${it.expiry&&!bs.length?fmtD(it.expiry):'—'}</td><td class="n">${fmtN(rest)} ${esc(u)}</td></tr>`:''}
     ${!hasV2&&it.qty>0?`<tr><td>—</td><td>${fmtD(it.expiry)||'—'}</td><td class="n">${fmtN(it.qty)} ${esc(u)}</td></tr>`:''}
   </tbody></table>${bs.length>1?`<p class="muted small" style="margin:6px 0 0">${esc(t('Списание идёт сначала из партии с ближайшим сроком'))}</p>`:''}`:`<p class="muted">${esc(t('Нет на складе'))}</p>`}</div>
+  <div class="muted small" style="margin-bottom:6px">${esc(t('Списки обхода'))}: ${(()=>{const h=itemLists(it),ls=ROUNDS.filter(L=>h[L.id]).map(L=>t(L.t));return ls.length?'<b>'+esc(ls.join(', '))+'</b>':'—'})()}</div>
   <div class="muted small">${esc(t('Штрихкод'))}: ${it.barcode?`<b class="ltr">${esc(it.barcode)}</b>`:'—'} ${hasV2?`<button class="s" data-dw="bind">${esc(t(it.barcode?'Изменить':'Привязать'))}</button>`:''} · ${esc(t('Поставщик'))}: ${hasV2?supSelect(it,'data-dsup'):esc(it.supplier||'—')}</div>
   <div><h3 style="font-size:16px;margin-bottom:6px">${esc(t('История'))}</h3>
   ${hasV2?(itemMoves.length?itemMoves.map(m=>{const k=KIND[m.kind]||KIND.adjust;const col=+m.delta>0?'var(--ok)':+m.delta<0?'var(--warn)':'var(--acc)';
@@ -264,6 +265,7 @@ function openEdit(id){
   $('eSp').value=cur.species==='-'?'':(cur.species||'');$('eSpL').hidden=!('species' in cur);
   $('eSup').disabled=$('eBar').disabled=!hasV2;
   $('eSell').disabled=!isAdmin;$('eSellU').disabled=!isAdmin;$('eSellNote').hidden=isAdmin;
+  renderItemLists(cur);
   $('dlg').hidden=false;$('eName').focus();
 }
 const closeDlg=()=>{$('dlg').hidden=true;cur=null};
@@ -280,10 +282,12 @@ $('eSave').onclick=async()=>{
     try{const row=snapshot({...it,name:it.name||it.name_he||it.name_en,qty:0});delete row.id;delete row._new;if(!row.barcode)row.barcode='';if(!row.supplier)row.supplier=null;else row.supplier=canonSup(row.supplier);if(!isAdmin){delete row.sell_price;delete row.sell_unit}row.updated_at=new Date().toISOString();row.updated_by=me;
       const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const nw=fix(data[0]);items[nw.id]=nw;bumpGen();
       if(it.qty>0)await move(nw.id,it.qty,'adjust',t('Добавлено вручную'),'');
+      await saveItemLists(nw);
       toast(t('Добавлено на склад')+': '+nm(nw),{acts:[{label:t('Открыть'),fn:()=>openItem(nw.id)}]});await loadAll();
     }catch(e){fail('Не удалось сохранить',e)}return}
+  const wantLists=[...document.querySelectorAll('#eLists [data-elist]:checked')].map(c=>c.dataset.elist);
   closeDlg();
-  try{await saveItem(it);const u=pushUndo(t('изменение')+' «'+nm(it)+'»',{prev});toast(t('Сохранено')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});if(drawerId===it.id)renderDrawer()}
+  try{await saveItem(it);document.querySelectorAll('#eLists [data-elist]').forEach(c=>c.checked=wantLists.includes(c.dataset.elist));await saveItemLists(items[it.id]);const u=pushUndo(t('изменение')+' «'+nm(it)+'»',{prev});toast(t('Сохранено')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});if(drawerId===it.id)renderDrawer()}
   catch(e){fail('Не удалось сохранить',e)}
 };
 $('eDel').onclick=async()=>{
