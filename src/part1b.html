@@ -199,6 +199,7 @@
     <div class="bar">
       <label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pq" type="search" data-ip="Поиск по названию" placeholder="Поиск по названию" aria-label="Поиск" autocomplete="off"></label>
       <select id="pSort" aria-label="Сортировка"><option value="name" data-i>По названию</option><option value="sup" data-i>По поставщику</option></select>
+      <button class="s adm" data-supmgr data-i>Поставщики</button>
       <button class="s" id="priceFold" data-i>Свернуть все</button>
       <button class="s" id="priceOpen" data-i>Развернуть все</button>
       <button id="mergePrice" class="adm" disabled data-i>Объединить</button>
@@ -305,7 +306,7 @@
   </style>
   <section data-view="order" hidden>
     <div class="vhead"><div><h1 data-i>Список к заказу</h1><p data-i>Собран сам из позиций ниже минимума · количество можно поправить</p></div>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" data-i>Язык сообщения</span><div class="seg" id="msgLang" style="min-width:180px"><button type="button" data-ml="he" style="font-family:Heebo,sans-serif">עברית</button><button type="button" data-ml="ru">Русский</button></div><span class="chip c-acc" style="font-size:16px;padding:6px 12px" id="ordTotal"></span></div></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="s adm" data-supmgr data-i>Поставщики</button><span class="muted" data-i>Язык сообщения</span><div class="seg" id="msgLang" style="min-width:180px"><button type="button" data-ml="he" style="font-family:Heebo,sans-serif">עברית</button><button type="button" data-ml="ru">Русский</button></div><span class="chip c-acc" style="font-size:16px;padding:6px 12px" id="ordTotal"></span></div></div>
     <div id="orderBody" style="display:flex;flex-direction:column;gap:18px"></div>
   </section>
 

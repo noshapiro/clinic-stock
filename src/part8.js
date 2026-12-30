@@ -111,3 +111,69 @@ document.addEventListener('click',e=>{
   const f=e.target.closest('#qeFromRnd');if(f)return qeDo('set',+f.dataset.v);
 },true);
 document.addEventListener('keydown',e=>{if(e.target.id==='qeN'&&e.key==='Enter'){e.preventDefault();qeDo('set')}if(e.key==='Escape'&&!$('qeDlg').hidden)$('qeDlg').hidden=true});
+
+/* ===== Управление поставщиками: добавить, переименовать, перенести позиции, удалить ===== */
+let supMode=null;
+const supItems=n=>Object.values(items).filter(it=>canonSup(it.supplier||'')===n);
+const supOpts=(skip,withNone)=>supNames().filter(n=>n!==skip).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+`<option value="__new">+ ${esc(t('Новый поставщик…'))}</option>`+(withNone?`<option value="">${esc(t('без поставщика'))}</option>`:'');
+function renderSupMgr(){
+  const names=supNames();
+  if(!supMode){
+    const none=Object.values(items).filter(it=>!it.supplier).length;
+    $('supMgrBody').innerHTML=`<p class="muted small">${esc(t('Переименуйте, перенесите позиции к другому поставщику или удалите поставщика. При удалении позиции переносятся туда, куда вы скажете.'))}</p>
+    <div style="display:flex;flex-direction:column">${names.map(n=>{const c=supItems(n).length,s=suppliers[n]||{};return `<div class="chk-r" data-sn="${esc(n)}"><div style="flex:1 1 220px;min-width:0"><b dir="auto">${esc(n)}</b> <span class="muted small">· ${esc(t('{n} поз.',{n:c}))}</span>
+      <div style="margin-top:4px"><input data-scon value="${esc(s.contact||'')}" placeholder="${esc(t('Телефон / WhatsApp / e-mail'))}" style="width:100%;max-width:300px;font-size:13px;padding:5px 8px"></div></div>
+      <span class="chk-acts"><button class="s" data-sact="ren">${esc(t('Переименовать'))}</button><button class="s" data-sact="mv"${c?'':' disabled'}>${esc(t('Перенести позиции'))}</button><button class="s" data-sact="del" style="color:var(--warn)">${esc(t('Удалить'))}</button></span></div>`}).join('')}</div>
+    ${none?`<p class="small muted" style="margin-top:8px">${esc(t('Без поставщика: {n} поз.',{n:none}))}</p>`:''}
+    <div style="display:flex;gap:8px;margin-top:12px"><input id="supAddNm" placeholder="${esc(t('Название нового поставщика'))}" style="flex:1;min-width:0"><button class="p" id="supAdd">+ ${esc(t('Добавить'))}</button></div>`;
+    return}
+  const {from,del}=supMode,list=supItems(from).sort((a,b)=>grpIdx(a.grp)-grpIdx(b.grp)||nm(a).localeCompare(nm(b)));
+  $('supMgrBody').innerHTML=`<p><b>${esc(del?t('Удалить поставщика «{n}»',{n:from}):t('Перенести позиции от «{n}»',{n:from}))}</b></p>
+    ${list.length?`<p class="small">${esc(del?t('У этого поставщика {n} поз. Куда их перенести?',{n:list.length}):t('Отметьте позиции, которые теперь заказываете у другого поставщика:'))}</p>
+    <div style="display:flex;gap:8px;align-items:center;margin:6px 0 10px;flex-wrap:wrap"><span class="small">${esc(t('Новый поставщик'))}:</span><select id="supTo">${supOpts(from,true)}</select><input id="supToNew" placeholder="${esc(t('Название'))}" hidden style="min-width:160px"></div>
+    ${del?'':`<label class="chk"><input type="checkbox" id="supAllC" checked> <b>${esc(t('Выделить все'))}</b></label>`}
+    <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px">${list.map(it=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:3px 0"><input type="checkbox" data-smi value="${esc(it.id)}" checked${del?' disabled':''}> <span><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted small">· ${esc(enOf(it))}</span>`:''} <span class="muted small">(${esc(gL(it.grp))})</span></span></label>`).join('')}</div>`
+    :`<p class="small muted">${esc(t('У этого поставщика нет позиций.'))}</p>`}
+    <div class="acts" style="justify-content:flex-start"><button data-sact="back">← ${esc(t('Назад'))}</button><button class="p" data-sact="${del?'dodel':'domv'}"${del?' style="background:var(--warn);border-color:var(--warn)"':''}>${esc(del?t('Удалить'):t('Перенести'))}</button></div>`;
+}
+async function supEnsure(n){if(!n||suppliers[n])return;const {error}=await sb.from('suppliers').upsert({name:n},{onConflict:'name',ignoreDuplicates:true});if(error)throw error;suppliers[n]={name:n,channel:'whatsapp',contact:'',lang:'he'}}
+async function supMoveItems(ids,to){
+  const prev=ids.map(id=>[id,items[id]&&items[id].supplier||null]);
+  for(let i=0;i<ids.length;i+=100){const part=ids.slice(i,i+100);const {error}=await sb.from('items').update({supplier:to||null}).in('id',part);if(error)throw error;part.forEach(id=>{if(items[id])items[id].supplier=to||null})}
+  return prev;
+}
+async function supUndo(prev){const by={};prev.forEach(([id,s])=>(by[s||'']=by[s||'']||[]).push(id));for(const [s,ids] of Object.entries(by)){await sb.from('items').update({supplier:s||null}).in('id',ids);ids.forEach(id=>{if(items[id])items[id].supplier=s||null})}renderSupMgr();renderView()}
+function supTarget(){const v=$('supTo').value;if(v==='__new'){const n=$('supToNew').value.trim();if(!n){toast(t('Введите название нового поставщика'),{err:true});return undefined}return canonSup(n)}return v}
+function openSupMgr(){if(!isAdmin){toast(t('Только для администратора'),{err:true});return}supMode=null;renderSupMgr();$('supMgrDlg').hidden=false}
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-supmgr]'))return openSupMgr();
+  if(e.target.closest('#supMgrClose')||e.target.id==='supMgrDlg'){$('supMgrDlg').hidden=true;supMode=null;return}
+  if(e.target.closest('#supAllC'))return void document.querySelectorAll('#supMgrBody [data-smi]').forEach(c=>c.checked=e.target.checked);
+  if(e.target.closest('#supAdd')){const n=canonSup($('supAddNm').value.trim());if(!n)return;try{await supEnsure(n);toast(t('Поставщик добавлен')+': '+n);renderSupMgr();$('supList')&&($('supList').innerHTML=supNames().map(x=>`<option value="${esc(x)}">`).join(''))}catch(err){fail('Не удалось',err)}return}
+  const b=e.target.closest('[data-sact]');if(!b||!b.closest('#supMgrDlg'))return;
+  const act=b.dataset.sact,row=b.closest('[data-sn]'),n=row&&row.dataset.sn;
+  if(act==='back'){supMode=null;return renderSupMgr()}
+  if(act==='mv'){supMode={from:n,del:false};return renderSupMgr()}
+  if(act==='del'){supMode={from:n,del:true};return renderSupMgr()}
+  if(act==='ren'){const nn=canonSup((prompt(t('Новое название для «{n}»',{n}),n)||'').trim());if(!nn||nn===n)return;
+    b.disabled=true;try{const old=suppliers[n]||{};
+      if(!suppliers[nn]){const {error}=await sb.from('suppliers').upsert({name:nn,channel:old.channel||'whatsapp',contact:old.contact||'',lang:old.lang||'he'},{onConflict:'name'});if(error)throw error;suppliers[nn]={...old,name:nn}}
+      await supMoveItems(supItems(n).map(it=>it.id),nn);
+      if(suppliers[n]){const {error}=await sb.from('suppliers').delete().eq('name',n);if(!error)delete suppliers[n]}
+      toast(t('Переименовано')+': '+n+' → '+nn);renderSupMgr();renderView()}catch(err){fail('Не удалось',err);b.disabled=false}return}
+  if(act==='domv'||act==='dodel'){const {from,del}=supMode,to=supTarget();if(to===undefined)return;
+    const ids=[...document.querySelectorAll('#supMgrBody [data-smi]')].filter(c=>c.checked).map(c=>c.value);
+    if(!del&&!ids.length){toast(t('Отметьте позиции'),{err:true});return}
+    if(del&&!confirm(t('Удалить поставщика «{n}»?',{n:from})+(ids.length?'\n'+t('{k} поз. перейдут к: {to}',{k:ids.length,to:to||t('без поставщика')}):'')))return;
+    b.disabled=true;
+    try{await supEnsure(to);const prev=ids.length?await supMoveItems(ids,to):[];
+      if(del){const vars=Object.keys(suppliers).filter(x=>canonSup(x)===from);const {error}=await sb.from('suppliers').delete().in('name',vars.length?vars:[from]);if(error)throw error;vars.forEach(x=>delete suppliers[x]);delete suppliers[from]}
+      supMode=null;renderSupMgr();renderView();
+      toast(del?t('Поставщик удалён')+': '+from:t('Перенесено {k} поз.: {a} → {b}',{k:ids.length,a:from,b:to||t('без поставщика')}),{acts:!del&&prev.length?[{label:t('Отменить'),fn:()=>supUndo(prev)}]:[]});
+    }catch(err){fail('Не удалось',err);b.disabled=false}return}
+});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='supTo'){$('supToNew').hidden=e.target.value!=='__new';if(!$('supToNew').hidden)$('supToNew').focus();return}
+  const c=e.target.closest&&e.target.closest('[data-scon]');if(c){const n=c.closest('[data-sn]').dataset.sn,v=c.value.trim();
+    try{const {error}=await sb.from('suppliers').upsert({...(suppliers[n]||{name:n,channel:'whatsapp',lang:'he'}),contact:v},{onConflict:'name'});if(error)throw error;suppliers[n]={...(suppliers[n]||{name:n}),contact:v};toast(t('Сохранено'))}catch(err){fail('Не удалось',err)}}
+});

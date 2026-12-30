@@ -122,7 +122,7 @@ const FOOD_SUP={'Royal Canin':'Royal Canin',"Hill's":VETMARKET};
 async function normSuppliers(){
   const fix={};
   Object.values(items).forEach(it=>{let want=canonSup(it.supplier);
-    if(grpOf(it)==='Корма'){const b=foodBrand(it);if(FOOD_SUP[b])want=FOOD_SUP[b]}
+    if(grpOf(it)==='Корма'&&!want){const b=foodBrand(it);if(FOOD_SUP[b])want=FOOD_SUP[b]}
     if(want!==(it.supplier||''))(fix[want]=fix[want]||[]).push(it.id)});
   for(const [want,ids] of Object.entries(fix)){const {error}=await sb.from('items').update({supplier:want}).in('id',ids);if(!error)ids.forEach(id=>{if(items[id])items[id].supplier=want})}
   /* записи в справочнике поставщиков: перенести контакт на основное имя, лишние убрать */
