@@ -234,7 +234,7 @@ B={'vac':[
  ('Бюретки','בורטות','Burettes',R,'burett|בורט',0),
  ('Стаканчики для кофе и воды','כוסות חד פעמיות','Disposable cups',R,'כוסות|\\bcups?\\b',1),
  ('Тряпки для уборки','סמרטוטים','Cleaning cloths',R,'cloth|rag|סמרטוט',0),
- ('Флекс','פלקס','Flex',R,'\\bflex\\b|^פלקס',0),
+ ('Флекс — эластичный бинт, цветной','פלקס — תחבושת אלסטית צבעונית','Flex — elastic bandage, colored',R,'\\bflex\\b|^פלקס|elastic ?bandage|תחבושת אלסט & !super|סופר|gluco|גלוקו',0),
 ],'fridge':[
  ('Alizin','אליזין','Alizin',I,'alizin|אליזין',0),
 ]}
