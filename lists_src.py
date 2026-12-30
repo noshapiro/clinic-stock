@@ -26,6 +26,7 @@ W={'vac':[
  ("Hill's a/d (консервы)","Hill's a/d שימורים","Hill's a/d (cans)",F,'a/d',0),
  ("Hill's c/d Multicare Stress (рыба) кошки 3 кг","Hill's c/d multicare stress דגי ים לחתולים 3 ק\"ג","Hill's c/d Multicare Stress ocean fish cat 3 kg",F,'c/d & cat|feline|חתול & @3 ?(kg|кг|ק) & !metabolic',0),
  ("Hill's c/d собаки 4 кг","Hill's c/d לכלבים 4 ק\"ג","Hill's c/d dog 4 kg",F,'c/d & dog|canine|כלב & @4 ?(kg|кг|ק) & !metabolic',0),
+ ("Hill's k/d собаки 4 кг","Hill's k/d לכלבים 4 ק\"ג","Hill's k/d dog 4 kg",F,'k/d & @4 ?(kg|кг|ק)',0),
  ('Royal Canin Early Renal 4 кг','Royal Canin Early Renal 4 ק"ג','Royal Canin Early Renal 4 kg',F,'early renal',0),
  ('Royal Canin Gastrointestinal кошки 2 кг','Royal Canin Gastrointestinal לחתולים 2 ק"ג','Royal Canin Gastrointestinal cat 2 kg',F,'gastro & !fib|low fat|pouch|פאוץ|\\bcans?\\b|שימור|puppy|kitten & @2 ?(kg|кг|ק)',0),
  ('Royal Canin Gastrointestinal кошки 4 кг','Royal Canin Gastrointestinal לחתולים 4 ק"ג','Royal Canin Gastrointestinal cat 4 kg',F,'gastro & !fib|low fat|pouch|פאוץ & @4 ?(kg|кг|ק)',0),

@@ -13,6 +13,8 @@ const GUESS=[
 ];
 const INJ_RE=/inj|ampoul|vial|זריק|אמפול|הזרק|инъек|ампул/i;
 const guessGrp=it=>{const s=[it.name,it.name_he,it.name_en].filter(Boolean).join(' ');if(INJ_RE.test(s))return 'Инъекции';if(SUPPL_RE.test(s))return 'Добавки и витамины';const g=GUESS.find(([,re])=>re.test(s));return g?g[0]:null};
+/* корм из списка: единица по весу в названии (мешок в кг, банка в г) */
+const rowUnit=r=>{if(r.grp!=='Корма')return '';const m=String(r.en+' '+r.he).match(/(\d+(?:[.,]\d+)?)\s*(kg|кг|ק"ג|g\b|גרם|г\b)/i);return m?(/^(kg|кг|ק)/i.test(m[2])?'кг':'г'):''};
 const hasHe=s=>/[\u0590-\u05FF]/.test(s||''),hasLat=s=>/[A-Za-z]/.test(s||'');
 
 function checkIssues(){
@@ -25,7 +27,7 @@ function checkIssues(){
     if(m.length>1&&!seen.has(k)){seen.add(k);const main=mainOf(m);
       if(main)S.dup.push({its:m,txt:t('Добавлена из списка обхода, а на складе уже есть такая позиция'),fix:isAdmin?{l:t('Объединить'),f:async()=>{for(const it of m)if(it.id!==main.id&&items[it.id])await mergePair(main.id,it.id)}}:null});
       else S.lists.push({its:m,row:r,pick:true,txt:t('Строка списка «{n}» подходит к нескольким позициям склада. Отметьте галочкой ту, что это она (или несколько, если это один и тот же товар — они объединятся), и нажмите «Связать».',{n:r.he})});}
-    if(!m.length)S.miss.push({its:[],row:r,txt:t('Строка списка «{n}» ({e}) не найдена на складе',{n:r.he,e:r.en}),fix:isAdmin?{l:t('Добавить на склад'),f:async()=>{const {error}=await sb.from('items').insert({name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,updated_by:me});if(error)throw error}}:null});
+    if(!m.length)S.miss.push({its:[],row:r,txt:t('Строка списка «{n}» ({e}) не найдена на складе',{n:r.he,e:r.en}),fix:isAdmin?{l:t('Добавить на склад'),f:async()=>{const {error}=await sb.from('items').insert({name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:rowUnit(r),per_pack:1,qty:0,min_packs:0,updated_by:me});if(error)throw error}}:null});
   })));
   S.lists.sort((a,b)=>(b.pick?1:0)-(a.pick?1:0));
   /* названия */
@@ -108,7 +110,7 @@ $('chkBody').addEventListener('click',async e=>{
   const btn=f||a;btn.disabled=true;
   try{
     if(f){const [k,i]=f.dataset.chf.split(':');const x=checkData[k][+i];await x.fix.f();}
-    else if(a.dataset.chall==='miss'){const rows=checkData.miss.filter(x=>x.row).map(x=>({name:x.row.he,name_he:x.row.he,name_en:x.row.en,grp:x.row.grp,unit:'',per_pack:1,qty:0,min_packs:0,updated_by:me}));
+    else if(a.dataset.chall==='miss'){const rows=checkData.miss.filter(x=>x.row).map(x=>({name:x.row.he,name_he:x.row.he,name_en:x.row.en,grp:x.row.grp,unit:rowUnit(x.row),per_pack:1,qty:0,min_packs:0,updated_by:me}));
       if(!confirm(t('Добавить на склад {n} позиций из списков с остатком 0?',{n:rows.length})))throw Object.assign(new Error('cancel'),{cancel:1});
       for(let i=0;i<rows.length;i+=50){const {error}=await sb.from('items').insert(rows.slice(i,i+50));if(error)throw error}}
     else{for(const x of checkData[a.dataset.chall])if(x.fix&&x.fix.f)await x.fix.f();}
