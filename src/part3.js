@@ -277,7 +277,7 @@ $('eSave').onclick=async()=>{
   const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:normUnit($('eUnit').value),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,...('sell_unit' in cur?{sell_unit:isAdmin?money($('eSellU').value):cur.sell_unit}:{}),supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
   if(cur._new){const nmv=it.name_he||it.name_en||it.name;if(!nmv){toast(t('Введите название'),{err:true});return}
     closeDlg();
-    try{const row=snapshot({...it,name:it.name||it.name_he||it.name_en,qty:0});delete row.id;delete row._new;if(!row.barcode)row.barcode=null;if(!row.supplier)row.supplier=null;else row.supplier=canonSup(row.supplier);if(!isAdmin){delete row.sell_price;delete row.sell_unit}row.updated_at=new Date().toISOString();row.updated_by=me;
+    try{const row=snapshot({...it,name:it.name||it.name_he||it.name_en,qty:0});delete row.id;delete row._new;if(!row.barcode)row.barcode='';if(!row.supplier)row.supplier=null;else row.supplier=canonSup(row.supplier);if(!isAdmin){delete row.sell_price;delete row.sell_unit}row.updated_at=new Date().toISOString();row.updated_by=me;
       const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const nw=fix(data[0]);items[nw.id]=nw;bumpGen();
       if(it.qty>0)await move(nw.id,it.qty,'adjust',t('Добавлено вручную'),'');
       toast(t('Добавлено на склад')+': '+nm(nw),{acts:[{label:t('Открыть'),fn:()=>openItem(nw.id)}]});await loadAll();
