@@ -187,3 +187,102 @@ document.addEventListener('change',async e=>{
   const c=e.target.closest&&e.target.closest('[data-scon]');if(c){const n=c.closest('[data-sn]').dataset.sn,v=c.value.trim();
     try{const {error}=await sb.from('suppliers').upsert({...(suppliers[n]||{name:n,channel:'whatsapp',lang:'he'}),contact:v},{onConflict:'name'});if(error)throw error;suppliers[n]={...(suppliers[n]||{name:n}),contact:v};toast(t('Сохранено'))}catch(err){fail('Не удалось',err)}}
 });
+
+/* ===== Сверка месячного счёта поставщика (Medi-Market SI266027372, декабрь 2026) ===== */
+const MM_SUP='אי.אל. מדי-מרקט בע"מ';
+/* [накладная, мк"т, English, иврит, кол-во, бонус, цена за ед. (после скидки в строке), категория, признаки для поиска на складе] */
+const SI_MM={no:'SI266027372',date:'2026-12-30',L:[
+['SH26061313','404001','Micodermin ointment 20 g','מיקודרמין משחה 20 גרם',10,4,32,'Мази и наружные',[/micoderm|מיקודרמ/]],
+['SH26061313','346503','Mirtazapine transdermal gel 3 mg/0.1 ml, 2 syringes x 0.5 ml','מירטזפין ג\'ל טרנסדרמלי 3 מ"ג',3,0,28,'Мази и наружные',[/mirtaz|מירטז/]],
+['SH26061313','800-212','Multiplex powder 200 g','מולטיפלקס אבקה 200 גרם',5,1,46,'Добавки и витамины',[/multiplex|מולטיפלקס/]],
+['SH26061440','50051-1','Otic K.G.T Medi-Ceru ear gel 1 ml, 6 syringes','אוטיק KGT ג\'ל לאוזניים 1 מ"ל',2,0,180,'Мази и наружные',[/otic\s*k\.?\s?g|\bk\.?\s?g\.?\s?t\b|medi\s*-?\s*ceru|אוטיק\s*k/,'!epiotic|אפיאוטיק']],
+['SH26061458','53692','Lydol (pethidine) 50 mg/ml 2 ml x 10 amp','לידול (פתידין) 50 מ"ג/מ"ל',4,1,49,'Инъекции',[/lydol|pethidin|פתידין|לידול/]],
+['SH26062153','990010RK1','FASTest FIP test, 10 cassettes','בדיקת FIP FASTest',1,0,580,'Тесты',[/\bfip\b/]],
+['SH26062153','1770','Konakion 10 mg/1 ml, 5 amp','קונקיון 10 מ"ג 5 אמפולות',1,0,68,'Инъекции',[/konakion|קונקיון/]],
+['SH26062153','800-1011','Omeglo oral solution 500 ml (dogs)','אומגלו תמיסה 500 מ"ל לכלבים',5,1,73,'Добавки и витамины',[/omeglo|אומגלו/]],
+['SH26062153','30761-1','Butterfly needle set 21G with vacutainer holder, 100 pcs','סט מחט פרפר 21G עם הולדר',1,0,86,'Расходные материалы',[/butterfly|פרפר/]],
+['SH26062153','30566','Ultrasound gel 6 L','ג\'ל לאולטרסאונד 6 ליטר',1,0,85,'Расходные материалы',[/ultra\s*sound|אולטרסאונד|אולטרה סאונד/]],
+['SH26062153','300-008','Needles 21G 1" green, 100 pcs','מחטים 21G ירוק 100 יח\'',14,0,6.9,'Расходные материалы',[/needle|מחט/,/21\s*g/,'!butterfly|פרפר']],
+['SH26062153','100-110','Gauze pads 10x10 cm, 12 ply, 1 kg','פד גזה 10X10 ס"מ 12 שכבות',8,0,58,'Расходные материалы',[/gauze|גזה/]],
+['SH26062153','40389','Metrocare flavour 500 mg, 100 tabs','מטרוקר 500 מ"ג 100 טבליות',5,2,210,'Таблетки и капсулы',[/metrocare|מטרוקר/,/500/]],
+['SH26062153','40401','Oflex eye drops 3 mg/ml 10 ml','אופלקס טיפות עיניים 3 מ"ג/מ"ל',20,0,24,'Капли и жидкости',[/oflex|אופלקס/]],
+['SH26062153','65852','Clindamycin Kalceks 150 mg/ml 4 ml x 10 amp','קלינדמיצין 150 מ"ג/מ"ל אמפולות',1,0,212.4,'Инъекции',[/clindam|קלינדמ/,/inj|amp|kalceks|150\s*mg|זריק|אמפ/,'!caps|tab|קפס|טבל|כמוס']],
+['SH26063118','1462','Medi-Cidin D ophthalmic ointment 5 ml','משחת עיניים מדיסידין D',5,0,22,'Мази и наружные',[/medi\s*-?\s*cidin|מדיסידין/]],
+['SH26063754','706-110','Hematology morphology test, cats (VM120)','בדיקה מורפולוגית המטולוגית לחתולים',6,0,580,'Тесты',[/hematolog|המטולוג/,/cat|feline|חתול/]],
+['SH26063754','706-100','Hematology morphology test, dogs, 20 tests (VM120)','בדיקה מורפולוגית המטולוגית לכלבים',4,0,580,'Тесты',[/hematolog|המטולוג/,/dog|canine|כלב/]],
+['SH26063754','706-120','Urine and feces morphology test, 20 tests (VM120)','בדיקה מורפולוגית של שתן וצואה',1,0,580,'Тесты',[/urine|שתן/,/fec|stool|צואה/]],
+['SH26064481','522','Medical paraffin oil 1 L','שמן פראפין רפואי 1 ל\'',2,0,42,'Капли и жидкости',[/paraffin|פראפין|פרפין/]],
+['SH26064481','50-190','Microscope slides, frosted, 50 pcs','זכוכית נושא סטאר פרוסט 50 יח\'',3,0,18.8,'Расходные материалы',[/slide|זכוכית נושא|זכוכיות נושא/]],
+['SH26064481','MAX080S','Sterile gloves Tagum Max size 8, 50 pairs','כפפות סטריליות תגום מקס מידה 8',3,0,110,'Расходные материалы',[/glove|כפפ/,/steril|סטר/]],
+['SH26064481','412369','Ocil eye ointment (oxytetracycline 5 mg/g) 5 g','אוסיל משחת עיניים 5 גרם',20,5,36,'Мази и наружные',[/ocil|אוסיל|oxytetrac/]],
+['SH26064481','6158','Localin Coll eye drops 15 ml','לוקלין טיפות עיניים 15 מ"ל',1,0,31.8,'Капли и жидкости',[/localin|לוקלין/]],
+['SH26064481','11014','Azithromycin oral suspension 50 mg/ml 30 ml','אזיתרומיצין תרחיף 50 מ"ג/מ"ל 30 מ"ל',20,5,48,'Сиропы',[/azithro|אזיתרו/]],
+['SH26064481','30124','Amoxiclav oral suspension 150 mg/ml 30 ml','אמוקסיקלאב תרחיף 150 מ"ג/מ"ל 30 מ"ל',20,5,37,'Сиропы',[/amoxi\s*-?\s*clav|amoxicillin.*clav|אמוקסיקלאב|אמוקסי-קלאב/,'!tab|inj|טבל|זריק']],
+['SH26064481','146','Metronidazole 0.5% 100 ml for infusion','מטרונידזול 0.5% 100 מ"ל לעירוי',80,0,11.44,'Инъекции',[/metronid|מטרונידזול/,/0[.,]5\s*%|infus|inj|עירוי|זריק/,'!susp|תרחיף|tab|טבל']],
+['SH26064481','66','Metronidazole oral suspension 125 mg/ml 30 ml','מטרונידזול תרחיף 125 מ"ג/מ"ל 30 מ"ל',20,0,36,'Сиропы',[/metronid|מטרונידזול/,/susp|תרחיף|125/]],
+['SH26064481','F26020B','Doxyval 250 mg (doxycycline), 200 tabs','דוקסיוואל 250 מ"ג 200 טבליות',1,0,710,'Таблетки и капсулы',[/doxyval|דוקסיוואל/]],
+['SH26064481','8562','Doxycycline oral suspension 50 mg/ml 30 ml','דוקסיציקלין תרחיף 50 מ"ג/מ"ל 30 מ"ל',20,5,26,'Сиропы',[/doxycyc|דוקסיציקלין/,/susp|תרחיף/]],
+['SH26064481','39703','Dexamip vet 4 mg/ml 50 ml','דקסמיפ 4 מ"ג/מ"ל 50 מ"ל',1,0,120,'Инъекции',[/dexamip|דקסמיפ/]],
+['SH26064481','500-044','Infusion extension line 50 cm','מאריך לאינפוזיה 50 ס"מ',50,0,1.43,'Расходные материалы',[/extension|מאריך/]],
+['SH26064481','300-001','IV infusion set, adult, air vent, luer lock','סט לעירוי נוזלים, נק\' אוויר, לואר-לוק',50,0,1.4,'Расходные материалы',[/infusion set|iv set|סט לעירוי|סט עירוי/]],
+['SH26064497','1890','Lactated Ringer (Hartmann) 1 L bag','הרטמן - רינגר לקטט 1 ל\'',10,0,8,'Капли и жидкости',[/ringer|hartman|הרטמן|רינגר/]],
+['SH26064615','Lab3DX','Lab 3Dx analyzer','מעבדה לבדיקות Lab 3Dx',1,0,13900,'Тесты',[/lab\s*3\s*dx/]],
+['SH26064617','706-000','VM120 AI morphology analysis system','מערכת חכמה לניתוח מורפולוגי VM120',1,0,20001.3,'Оборудование',[/vm\s*-?\s*120/,'!test|בדיק|тест']],
+['SH26064713','AW03913','Skyla rotor 24 parameters incl. electrolytes SMT-120, 10/box','רוטור 24 פרמטרים כולל אלקטרוליטים',4,1,1300,'Тесты',[/rotor|רוטור|smt\s*-?\s*120/]],
+['SH26065673','300-015','Syringe 2.5 ml luer slip, latex-free, 100 pcs','מזרק 2.5 מ"ל לואר-סליפ 100 יח\'',10,0,26,'Расходные материалы',[/syringe|מזרק/,/2[.,]5/]],
+['SH26065673','412369','Ocil eye ointment (oxytetracycline 5 mg/g) 5 g','אוסיל משחת עיניים 5 גרם',20,4,29,'Мази и наружные',[/ocil|אוסיל|oxytetrac/]],
+['SH26065673','300-012','Needles 18G 1.5" pink, 100 pcs','מחטים 18G ורוד 100 יח\'',5,0,5.8,'Расходные материалы',[/needle|מחט/,/18\s*g/,'!butterfly|פרפר']],
+['SH26065673','600-506','Latex gloves Tagum size L, powdered, 100 pcs','כפפות לטקס תגום מידה L עם אבקה',8,0,19.8,'Расходные материалы',[/glove|כפפ/,/latex|לטקס/,'!steril|סטר']],
+['SH26065673','856','Clopran (C.P.N) cream jar 50 ml','קלופראן קרם 50 מ"ל',10,0,30,'Мази и наружные',[/clopran|קלופראן/]],
+['SH26065673','346503','Mirtazapine transdermal gel 3 mg/0.1 ml, 2 syringes x 0.5 ml','מירטזפין ג\'ל טרנסדרמלי 3 מ"ג',1,0,28,'Мази и наружные',[/mirtaz|מירטז/]],
+['SH26065673','500-013','Sterile surgical drape 50x30 cm, adhesive, with hole','שדה סטרילי לניתוח 50*30 ס"מ עם דבק וחור',50,0,6.49,'Расходные материалы',[/drape|שדה סטר/]],
+['SH26065869','AW04115','SDMA test kit, 10 tests','בדיקת SDMA',1,0,800,'Тесты',[/sdma/]],
+['SH26065869','AW03963','Canine cNT-proBNP test, 10 tests','בדיקת proBNP לכלבים',1,0,800,'Тесты',[/pro\s*-?\s*bnp|\bbnp\b/,/canine|dog|כלב/]],
+['SH26065869','AW04075','Feline cNT-proBNP test, 10 tests','בדיקת proBNP לחתולים',1,0,800,'Тесты',[/pro\s*-?\s*bnp|\bbnp\b/,/feline|cat|חתול/]],
+['SH26065869','AW03869','Canine pancreas-specific lipase (CPL) test, 10 tests','בדיקת CPL לכלבים',1,0,800,'Тесты',[/\bcpl\b|pancreas|לבלב/]]
+]};
+let siRows=[],siPick={},siOn={};
+const siDigits=s=>String(s||'').replace(/\D+/g,'');
+function siLoaded(sh){const d=siDigits(sh);return receipts.find(r=>{const x=siDigits(r.number);return x&&(x.includes(d)||d.includes(x)&&x.length>=6)})||null}
+function siMatch(L){const tx=it=>[it.name,it.name_he,it.name_en].join(' ');
+  const c=Object.values(items).filter(it=>!isTier(it)&&L[8].every(r=>typeof r==='string'?!new RegExp(r.slice(1),'i').test(tx(it)):r.test(tx(it))));
+  if(c.length){c.sort((a,b)=>(+b.qty>0)-(+a.qty>0)||(canonSup(b.supplier||'')===MM_SUP)-(canonSup(a.supplier||'')===MM_SUP)||(b.buy_price!=null)-(a.buy_price!=null));return c[0].id}
+  try{return findItem({name:L[2],name_en:L[2],name_he:L[3]})||''}catch(_){return ''}}
+function siBuild(){const by=new Map();
+  SI_MM.L.forEach(L=>{const k=L[1];if(!by.has(k))by.set(k,{code:k,en:L[2],he:L[3],grp:L[7],q:0,b:0,p:L[6],notes:[],L});const r=by.get(k);r.q+=L[4];r.b+=L[5];r.p=L[6];if(!r.notes.includes(L[0]))r.notes.push(L[0])});
+  siRows=[...by.values()];siRows.forEach(r=>{if(!(r.code in siPick))siPick[r.code]=siMatch(r.L)})}
+function siLabel(it){return (heOf(it)||it.name||'')+(enOf(it)?' · '+enOf(it):'')}
+function openSI(){siBuild();siOn={};siRows.forEach(r=>{const it=items[siPick[r.code]];siOn[r.code]=!it||it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005||!it.supplier});
+  $('siDL').innerHTML=Object.values(items).filter(it=>!isTier(it)).map(it=>`<option value="${esc(siLabel(it))}">`).join('');renderSI();$('siDlg').hidden=false}
+function renderSI(){
+  const notes=[...new Set(SI_MM.L.map(L=>L[0]))];
+  $('siNotes').innerHTML=notes.map(sh=>{const r=siLoaded(sh),n=SI_MM.L.filter(L=>L[0]===sh).length;return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><b class="ltr">${esc(sh)}</b><span class="muted small">${esc(t('строк'))}: ${n}</span>${r?`<span class="chip c-ok">${esc(t('уже загружена'))} ${fmtD(r.date)}</span>`:`<span class="chip c-warn">${esc(t('не загружена'))}</span><button class="s" data-sirec="${esc(sh)}">${esc(t('Провести как приход…'))}</button>`}</div>`}).join('');
+  $('siBody').innerHTML=siRows.map(r=>{const it=items[siPick[r.code]],cur=it&&it.buy_price!=null?+it.buy_price:null,diff=!it||cur==null||Math.abs(cur-r.p)>0.005;
+    return `<tr><td class="ck"><input type="checkbox" data-sion="${esc(r.code)}"${siOn[r.code]?' checked':''}></td>
+    <td><b dir="auto">${esc(r.he)}</b><div class="muted small" dir="ltr">${esc(r.en)}</div><div class="muted small ltr">${esc(r.code)} · ${r.notes.map(esc).join(', ')}</div></td>
+    <td class="n">${fmtN(r.q)}${r.b?`<div class="muted small">+${fmtN(r.b)} ${esc(t('бонус'))}</div>`:''}</td>
+    <td class="n"><b>${fmtP(r.p)}</b></td>
+    <td><input list="siDL" data-sipick="${esc(r.code)}" value="${it?esc(siLabel(it)):''}" placeholder="${esc(t('новая позиция — будет добавлена'))}" style="width:100%;min-width:280px" dir="auto">${it?`<div class="muted small">${esc(t('закупка сейчас'))}: ${cur==null?'—':fmtP(cur)}${diff?` → <b>${fmtP(r.p)}</b>`:' ✓'}${!it.supplier?' · '+esc(t('без поставщика')):''}</div>`:`<div class="small" style="color:var(--acc)">${esc(t('Нет на складе — добавится с остатком 0'))} · ${esc(t(r.grp))}</div>`}</td></tr>`}).join('');
+  const n=siRows.filter(r=>siOn[r.code]).length;$('siApply').textContent=n?t('Применить ({n})',{n}):t('Применить');$('siApply').disabled=!n;
+}
+document.addEventListener('change',e=>{
+  const c=e.target.closest&&e.target.closest('[data-sion]');if(c){siOn[c.dataset.sion]=c.checked;renderSI();return}
+  const p=e.target.closest&&e.target.closest('[data-sipick]');if(p){const v=p.value.trim(),it=Object.values(items).find(x=>!isTier(x)&&siLabel(x)===v);siPick[p.dataset.sipick]=it?it.id:'';siOn[p.dataset.sipick]=true;renderSI()}
+});
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-siopen]'))return openSI();
+  if(e.target.closest('#siClose')||e.target.id==='siDlg'){$('siDlg').hidden=true;return}
+  const rc=e.target.closest('[data-sirec]');if(rc){const sh=rc.dataset.sirec;siBuild();
+    const ls=SI_MM.L.filter(L=>L[0]===sh).map(L=>({name:L[3],name_he:L[3],name_en:L[2],packs:L[4]+L[5],price:L[6],grp:L[7],match:siPick[L[1]]||''}));
+    $('siDlg').hidden=true;go('intake');queue=[];queueAt=0;openReview({supplier:MM_SUP,number:sh,lines:ls});
+    toast(t('Проверьте строки и количество. Если остатки уже посчитаны инвентаризацией после этой поставки — не проводите, иначе количество задвоится.'),{ms:9000});return}
+  if(!e.target.closest('#siApply'))return;
+  const b=$('siApply');b.disabled=true;let up=0,add=0,err=0;
+  for(const r of siRows){if(!siOn[r.code])continue;const id=siPick[r.code],it=items[id];
+    try{if(it){const p={};if(it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005)p.buy_price=r.p;if(!it.supplier)p.supplier=MM_SUP;if(Object.keys(p).length){await setField(id,p);up++}}
+      else{const row={name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:MM_SUP,buy_price:r.p,updated_by:me};
+        const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;siPick[r.code]=x.id;add++}
+      siOn[r.code]=false}catch(er){err++;console.error(er)}}
+  await metaSave({__si_mm:{no:SI_MM.no,at:new Date().toISOString(),up,add}}).catch(()=>{});
+  bumpGen();renderSI();b.disabled=false;toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
+});

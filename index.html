@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=103">
+<link rel="stylesheet" href="app.css?v=105">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -236,6 +236,7 @@
 <!-- ===== СОТРУДНИКИ ===== -->
 <section data-view="check" hidden>
 <div class="vhead"><div><h1 data-i>Проверка данных</h1><p data-i>Склад, мехирон, инвентаризация и заказ сверяются между собой. Нажмите на название, чтобы открыть позицию.</p></div></div>
+<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b data-i>Счёт Medi-Market за декабрь (SI266027372)</b><div class="muted small" data-i>59 строк, 13 накладных: сверка цен закупки, недостающих позиций и непроведённых накладных</div></div><button class="p" data-siopen data-i>Сверить</button></div>
 <div class="card chksec" id="fxBox" hidden></div>
 <div class="pills" id="chkSum" style="flex-wrap:wrap"></div>
 <div id="chkBody" style="display:flex;flex-direction:column;gap:14px"></div>
@@ -330,6 +331,14 @@
 <div id="supMgrBody"></div>
 <div class="acts"><button id="supMgrClose" data-i>Закрыть</button></div>
 </div></div>
+<div class="dlgw" id="siDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="siT" style="width:min(1100px,100%);max-height:94vh;display:flex;flex-direction:column">
+<h3 id="siT" data-i>Сверка счёта Medi-Market SI266027372</h3>
+<p class="muted small" style="margin:0 0 8px" data-i>Отмеченные строки: обновится цена закупки (за единицу, после скидки в строке; бонусные бесплатные единицы не меняют цену), у позиций без поставщика проставится Medi-Market, отсутствующие позиции добавятся на склад с остатком 0. Остатки не меняются. Если позиция определилась неправильно — выберите другую в поле.</p>
+<details style="margin-bottom:8px"><summary><b data-i>Накладные из счёта</b></summary><div id="siNotes"></div></details>
+<div style="overflow:auto;flex:1;border:1px solid var(--line);border-radius:10px"><table class="tb" style="width:100%"><thead><tr><th></th><th data-i>Позиция в счёте</th><th class="n" data-i>Кол-во</th><th class="n" data-i>Цена, ₪</th><th data-i>Позиция на складе</th></tr></thead><tbody id="siBody"></tbody></table></div>
+<datalist id="siDL"></datalist>
+<div class="acts"><button class="p" id="siApply" data-i>Применить</button><button id="siClose" data-i>Закрыть</button></div>
+</div></div>
 <div class="dlgw" id="bpDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="bpT" style="width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column">
 <h3 id="bpT" data-i>Цены для пациента</h3>
 <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><label class="search grow" style="flex:1"><input id="bpQ" type="search" placeholder="Поиск" data-ip="Поиск" autocomplete="off"></label><span class="small muted" id="bpN"></span></div>
@@ -394,13 +403,13 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=103"></script>
-<script src="app-core.js?v=103"></script>
-<script src="app-views.js?v=103"></script>
-<script src="app-more.js?v=103"></script>
-<script src="app-lists.js?v=103"></script>
-<script src="app-rounds.js?v=103"></script>
-<script src="app-fixes.js?v=103"></script>
-<script src="app-start.js?v=103"></script>
+<script src="i18n-he.js?v=105"></script>
+<script src="app-core.js?v=105"></script>
+<script src="app-views.js?v=105"></script>
+<script src="app-more.js?v=105"></script>
+<script src="app-lists.js?v=105"></script>
+<script src="app-rounds.js?v=105"></script>
+<script src="app-fixes.js?v=105"></script>
+<script src="app-start.js?v=105"></script>
 </body>
 </html>
