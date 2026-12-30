@@ -21,7 +21,7 @@ function checkIssues(){
   ROUNDS.forEach(L=>L.secs.forEach(S2=>S2.rows.forEach(r=>{if(r.ns)return;const m=rowMatches(r);const k=m.map(i=>i.id).sort().join();
     if(m.length>1&&!seen.has(k)){seen.add(k);const main=mainOf(m);
       if(main)S.dup.push({its:m,txt:t('Добавлена из списка обхода, а на складе уже есть такая позиция'),fix:isAdmin?{l:t('Объединить'),f:async()=>{for(const it of m)if(it.id!==main.id&&items[it.id])await mergePair(main.id,it.id)}}:null});
-      else S.lists.push({its:m,row:r,pick:true,txt:t('Строка списка «{n}» подходит к нескольким позициям склада. Отметьте, какая из них — это она, и нажмите «Связать».',{n:r.he})});}
+      else S.lists.push({its:m,row:r,pick:true,txt:t('Строка списка «{n}» подходит к нескольким позициям склада. Отметьте галочкой ту, что это она, и нажмите «Связать». Если несколько из них — один и тот же товар, отметьте их все и нажмите «Объединить отмеченные».',{n:r.he})});}
     if(!m.length)S.lists.push({its:[],row:r,txt:t('Строка списка «{n}» ({e}) не найдена на складе',{n:r.he,e:r.en}),fix:isAdmin?{l:t('Добавить на склад'),f:async()=>{const {error}=await sb.from('items').insert({name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,updated_by:me});if(error)throw error}}:null});
   })));
   S.lists.sort((a,b)=>(b.pick?1:0)-(a.pick?1:0));
@@ -74,21 +74,23 @@ function renderCheck(){
     return `<div class="card chksec" id="chk-${k}"><div class="chk-h"><b>${esc(t(l))}</b><span class="muted small">${list.length}</span>
       ${fixable>1&&k!=='lists'&&k!=='dup'&&!chkShowIgn?`<button class="s" data-chall="${k}">${esc(t('Исправить все ({n})',{n:fixable}))}</button>`:''}</div>
       ${list.slice(0,open?999:8).map((x,i)=>`<div class="chk-r">
-        <div style="min-width:0;flex:1 1 280px">${x.pick?`<div class="small" style="margin-bottom:4px"><b>${esc(t('Строка списка'))}:</b> <span dir="auto">${esc(x.row.he)}</span> <span class="muted">· ${esc(x.row.en)}</span></div>`+x.its.map(it=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="radio" name="lb-${k}-${i}" value="${esc(it.id)}"> <span><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''} <span class="muted small">(${qtyTxt(it,false)})</span></span></label>`).join(''):x.its.map(it=>`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''}</button>`).join('<br>')||''}
+        <div style="min-width:0;flex:1 1 280px">${x.pick?`<div class="small" style="margin-bottom:4px"><b>${esc(t('Строка списка'))}:</b> <span dir="auto">${esc(x.row.he)}</span> <span class="muted">· ${esc(x.row.en)}</span></div>`+x.its.map(it=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="checkbox" data-lbc value="${esc(it.id)}"> <span><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''} <span class="muted small">(${qtyTxt(it,false)})</span></span></label>`).join(''):x.its.map(it=>`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''}</button>`).join('<br>')||''}
           <div class="small ${x.fix?'amb':'muted'}">${esc(x.txt)}</div></div>
-        <span class="chk-acts">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.pick&&isAdmin?`<button class="s pri" data-chbind="${k}:${i}">${esc(t('Связать'))}</button><button class="s" data-chmerge="${k}:${i}" title="${esc(t('Все эти позиции — один и тот же товар: объединить в одну и связать со строкой списка'))}">${esc(t('Объединить все'))}</button>`:''}${x.row&&isAdmin?`<button class="s" data-chpick="${k}:${i}">${esc(t('Другая позиция…'))}</button>`:''}${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}${k==='lists'?'':`<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}`}</span></div>`).join('')}
+        <span class="chk-acts">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.pick&&isAdmin?`<button class="s pri" data-chbind="${k}:${i}">${esc(t('Связать'))}</button><button class="s" data-chmerge="${k}:${i}" title="${esc(t('Отметьте галочками все позиции, которые — один и тот же товар, и они объединятся в одну'))}">${esc(t('Объединить отмеченные'))}</button>`:''}${x.row&&isAdmin?`<button class="s" data-chpick="${k}:${i}">${esc(t('Другая позиция…'))}</button>`:''}${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}${k==='lists'?'':`<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}`}</span></div>`).join('')}
       ${list.length>8?`<button class="astext" data-chmore="${k}">${esc(t(open?'Свернуть':'Показать все ({n})',{n:list.length}))}</button>`:''}</div>`}).join('');
 }
 $('chkBody').addEventListener('click',async e=>{
-  const bd=e.target.closest('[data-chbind]');if(bd){const [k,i]=bd.dataset.chbind.split(':'),x=checkData[k][+i];const sel=bd.closest('.chk-r').querySelector('input[type=radio]:checked');
-    if(!sel){toast(t('Отметьте, какая позиция склада — это строка списка'),{err:true});return}
+  const bd=e.target.closest('[data-chbind]');if(bd){const [k,i]=bd.dataset.chbind.split(':'),x=checkData[k][+i];const chs=[...bd.closest('.chk-r').querySelectorAll('input[data-lbc]:checked')];
+    if(chs.length!==1){toast(t(chs.length?'Для «Связать» отметьте одну позицию. Чтобы объединить несколько — «Объединить отмеченные».':'Отметьте, какая позиция склада — это строка списка'),{err:true});return}
+    const sel=chs[0];
     bd.disabled=true;try{await bindRow(x.row,sel.value);toast(t('Связано')+': '+x.row.he+' → '+nm(items[sel.value]));renderCheck()}catch(err){fail('Не удалось',err);bd.disabled=false}return}
   const mg=e.target.closest('[data-chmerge]');if(mg){const [k,i]=mg.dataset.chmerge.split(':'),x=checkData[k][+i];
-    const sel=mg.closest('.chk-r').querySelector('input[type=radio]:checked');
+    const picked=[...mg.closest('.chk-r').querySelectorAll('input[data-lbc]:checked')].map(c=>items[c.value]).filter(Boolean);
+    if(picked.length<2){toast(t('Отметьте галочками минимум две позиции, которые — один и тот же товар'),{err:true});return}
     const score=it=>(it.qty>0?4:0)+(it.sell_price!=null?2:0)+(it.supplier?1:0)+(enOf(it)?1:0);
-    const keep=sel?items[sel.value]:x.its.slice().sort((a,b)=>score(b)-score(a))[0];
-    const drops=x.its.filter(it=>it.id!==keep.id);
-    if(!confirm(t('Объединить {n} позиции в одну?',{n:x.its.length})+'\n\n'+t('Оставить')+': '+nm(keep)+'\n'+t('Убрать')+': '+drops.map(nm).join(', ')+'\n\n'+t('Остатки сложатся, мехирон и история перейдут в оставшуюся позицию.')))return;
+    const keep=picked.slice().sort((a,b)=>score(b)-score(a))[0];
+    const drops=picked.filter(it=>it.id!==keep.id);
+    if(!confirm(t('Объединить {n} позиции в одну?',{n:picked.length})+'\n\n'+t('Оставить')+': '+nm(keep)+'\n'+t('Убрать')+': '+drops.map(nm).join(', ')+'\n\n'+t('Остатки сложатся, мехирон и история перейдут в оставшуюся позицию.')))return;
     mg.disabled=true;
     try{for(const d of drops)if(items[d.id])await mergePair(keep.id,d.id);await loadAll();await bindRow(x.row,keep.id);toast(t('Объединено')+': '+nm(items[keep.id]||keep));renderCheck()}
     catch(err){fail('Не удалось',err);mg.disabled=false}return}
