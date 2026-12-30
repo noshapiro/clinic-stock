@@ -19,9 +19,9 @@ def rng(ru,he,en,grp,kwbase,ranges,suffix_ru='кг',extra=''):
     return out
 
 W={'vac':[
- ('Вакцины для кошек','חיסונים לחתולים','Cat vaccines',V,'tricat|feligen|purevax|felocell|fvrcp|rcp',1),
- ('Вакцины для собак','חיסונים לכלבים','Dog vaccines',V,'dhppi|dhpp|canigen|vanguard|eurican|nobivac dhp|lepto|מתומן|משושה',1),
- ('Вакцина от бешенства','חיסון כלבת','Rabies vaccine',V,'rabies|rabisin|כלבת|nobivac r\\b',1),
+ ('Вакцина «Мерубá» (4-в-1) для кошек','חיסון מרובע לחתולים','Cat 4-in-1 vaccine',V,'מרובע|мерубa|меруба|tricat|feligen|purevax|felocell|fvrcp|4 ?in ?1',0),
+ ('Вакцина «Мешуше» (6-в-1) для собак','חיסון משושה לכלבים','Dog 6-in-1 vaccine',V,'משושה|мешуше|dhppi|dhpp|canigen|vanguard|eurican|nobivac dhp|6 ?in ?1',0),
+ ('Вакцина от бешенства','חיסון כלבת','Rabies vaccine',V,'rabies|rabisin|כלבת|бешен|nobivac r\\b',0),
 ],'food':[
  ("Hill's a/d (консервы)","Hill's a/d שימורים","Hill's a/d (cans)",F,'a/d',0),
  ("Hill's c/d Multicare Stress (рыба) кошки 3 кг","Hill's c/d multicare stress דגי ים לחתולים 3 ק\"ג","Hill's c/d Multicare Stress ocean fish cat 3 kg",F,'c/d & cat|feline|חתול & @3 ?(kg|кг|ק) & !metabolic',0),

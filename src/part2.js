@@ -143,6 +143,15 @@ async function loadAll0(){
         for(const [re,lbl,pr] of want){const k=ks.find(x=>re.test(txt(x)));
           if(!k)await addTier(v,lbl,pr);else if(noPrice(k)){const {error}=await sb.from('items').update({sell_price:pr}).eq('id',k.id);if(error)throw error;k.sell_price=pr}}}
       await metaSave({__mig_conv_px:new Date().toISOString()});bumpGen()}catch(e){console.warn(e)}}
+  /* вакцины из списка «Раз в неделю» — отдельные позиции склада в категории «Вакцины» */
+  if(isAdmin&&typeof metaSave==='function'&&typeof bindRow==='function'&&!BINDS.__mig_vacc){
+    try{const VAC=/vacc|вакцин|חיסון|rabisin|nobivac|purevax|canigen|feligen|eurican|vanguard|tricat|felocell|כלבת|מרובע|משושה|rabies/i;let made=0,moved=0;
+      const rows=[];ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>{if(r.grp==='Вакцины'&&!rows.some(x=>x.he===r.he))rows.push(r)})));
+      for(const r of rows){bumpGen();const m=rowMatches(r).filter(it=>VAC.test([it.name,it.name_he,it.name_en].join(' ')));
+        if(!m.length){const row={name:r.he,name_he:r.he,name_en:r.en,grp:'Вакцины',unit:'шт',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:'',updated_by:me};
+          const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;await bindRow(r,x.id);made++}
+        else for(const it of m)if(it.grp!=='Вакцины'){const {error}=await sb.from('items').update({grp:'Вакцины'}).eq('id',it.id);if(error)throw error;it.grp='Вакцины';moved++}}
+      await metaSave({__mig_vacc:new Date().toISOString()});bumpGen();if(made||moved)setTimeout(()=>toast(t('Вакцины: добавлено {a}, перенесено в категорию {b}',{a:made,b:moved})),1500)}catch(e){console.warn(e)}}
   if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_advocate){
     const adv=Object.values(items).filter(it=>/advocate|אד[ו]?וו?קאט|אדבוקט|адвокат/i.test([it.name,it.name_he,it.name_en].join(' ')));
     try{for(const it of adv){const p={};if(it.supplier!==VETMARKET)p.supplier=VETMARKET;if(it.grp!==FLEA)p.grp=FLEA;if(Object.keys(p).length){const {error}=await sb.from('items').update(p).eq('id',it.id);if(error)throw error;Object.assign(it,p)}}
