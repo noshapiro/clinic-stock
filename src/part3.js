@@ -244,8 +244,17 @@ $('drawer').addEventListener('submit',async e=>{
 
 /* ================= ПРАВКА ПОЗИЦИИ ================= */
 let cur=null;
+/* новая позиция руками (без накладной) */
+function openNew(grp){
+  const any=Object.values(items)[0]||{};
+  const g=grp&&GROUPS.includes(grp)?grp:'Прочее';
+  const tmp={id:'__new',_new:true,name:'',name_he:'',name_en:'',grp:g,unit:g==='Корма'?'кг':'шт',per_pack:1,qty:0,min_packs:0,buy_price:null,sell_price:null,supplier:'',barcode:''};
+  if('sell_unit' in any)tmp.sell_unit=null;if('species' in any)tmp.species=null;
+  items.__new=tmp;openEdit('__new');delete items.__new;cur=tmp;
+  $('dlgT').textContent=t('Новая позиция');$('eDel').hidden=true;$('eHe').focus();
+}
 function openEdit(id){
-  cur=items[id];if(!cur)return;
+  cur=items[id];if(!cur)return;$('eDel').hidden=false;
   $('dlgT').textContent=nm(cur);
   $('eName').value=cur.name;$('eHe').value=cur.name_he||'';$('eEn').value=cur.name_en||'';$('eGrp').innerHTML=grpOpts(cur.grp);
   $('ePer').value=cur.per_pack||1;{const cu=normUnit(cur.unit);$('eUnit').innerHTML=UNIT_OK.filter(u=>u!=='').map(u=>`<option value="${esc(u)}">${esc(uL(u))}</option>`).join('')+(UNIT_OK.includes(cu)?'':`<option value="${esc(cu)}">${esc(cu)}</option>`);$('eUnit').value=cu||'шт';}$('ePacks').value=r2(packsOf(cur));$('eQty').value=r2(cur.qty);
@@ -265,6 +274,13 @@ $('ePer').oninput=$('ePacks').oninput;
 $('eSave').onclick=async()=>{
   if(!cur)return;const prev={...cur};
   const it={...cur,name:$('eName').value.trim()||cur.name,name_he:$('eHe').value.trim(),name_en:$('eEn').value.trim(),grp:$('eGrp').value,per_pack:per(),unit:normUnit($('eUnit').value),qty:Math.max(0,num($('eQty').value)??cur.qty),min_packs:num($('eMin').value)||0,buy_price:money($('eBuy').value),sell_price:isAdmin?money($('eSell').value):cur.sell_price,...('sell_unit' in cur?{sell_unit:isAdmin?money($('eSellU').value):cur.sell_unit}:{}),supplier:$('eSup').value.trim(),barcode:$('eBar').value.trim(),...('species' in cur?{species:$('eGrp').value!=='Корма'&&isFood(cur)?'-':$('eSp').value}:{})};
+  if(cur._new){const nmv=it.name_he||it.name_en||it.name;if(!nmv){toast(t('Введите название'),{err:true});return}
+    closeDlg();
+    try{const row=snapshot({...it,name:it.name||it.name_he||it.name_en,qty:0});delete row.id;delete row._new;if(!row.barcode)row.barcode=null;if(!row.supplier)row.supplier=null;else row.supplier=canonSup(row.supplier);if(!isAdmin){delete row.sell_price;delete row.sell_unit}row.updated_at=new Date().toISOString();row.updated_by=me;
+      const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const nw=fix(data[0]);items[nw.id]=nw;bumpGen();
+      if(it.qty>0)await move(nw.id,it.qty,'adjust',t('Добавлено вручную'),'');
+      toast(t('Добавлено на склад')+': '+nm(nw),{acts:[{label:t('Открыть'),fn:()=>openItem(nw.id)}]});await loadAll();
+    }catch(e){fail('Не удалось сохранить',e)}return}
   closeDlg();
   try{await saveItem(it);const u=pushUndo(t('изменение')+' «'+nm(it)+'»',{prev});toast(t('Сохранено')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});if(drawerId===it.id)renderDrawer()}
   catch(e){fail('Не удалось сохранить',e)}
@@ -740,3 +756,5 @@ $('stPrint').onclick=()=>{
   <table><thead><tr><th>${esc(t('Название (иврит)'))}</th><th>${esc(t('Название (English)'))}</th><th>${esc(t('Остаток'))}</th><th>${esc(t('Ближайший срок'))}</th></tr></thead><tbody>${body}</tbody></table>
   <script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();
 };
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-newitem]'))openNew(view==='stock'&&stockFilter&&GROUPS.includes(stockFilter)?stockFilter:null)});
