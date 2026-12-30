@@ -357,10 +357,11 @@ const HASH={home:'',stock:'#stock',intake:'#intake',price:'#mekhiron',count:'#co
 const ico=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${IC[k]}</svg>`;
 function buildNav(){
   const oc=orderList().length;
-  $('sideNav').innerHTML=VIEWS.filter(v=>v[0]!=='sum').filter(v=>!['team','check'].includes(v[0])||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}</button>`).join('');
-  $('moreList').innerHTML=VIEWS.filter(v=>v[0]!=='sum').filter(v=>!['home','stock','price'].includes(v[0])&&(!['team','check'].includes(v[0])||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}</button>`).join('');
+  const cw=isAdmin&&typeof chkCount==='function'?chkCount():0,WARN=`<svg class="warnic" width="18" height="18" viewBox="0 0 24 24" aria-label="${esc(t('Есть что проверить'))}" style="margin-inline-start:auto;flex:none"><path d="M12 2.8 1.6 21h20.8z" fill="#f5b400" stroke="#d99a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 9v5.5" stroke="#1d1a2b" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#1d1a2b"/></svg>`;
+  $('sideNav').innerHTML=VIEWS.filter(v=>v[0]!=='sum').filter(v=>!['team','check'].includes(v[0])||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}${k==='check'&&cw?`<span title="${esc(t('Есть что проверить'))}: ${cw}" style="margin-inline-start:auto;display:flex">${WARN}</span>`:''}</button>`).join('');
+  $('moreList').innerHTML=VIEWS.filter(v=>v[0]!=='sum').filter(v=>!['home','stock','price'].includes(v[0])&&(!['team','check'].includes(v[0])||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}${k==='check'&&cw?WARN:''}</button>`).join('');
   document.querySelectorAll('.bnav [data-go]').forEach(b=>{const k=b.dataset.go;const cur=k===view||(k==='more'&&!['home','stock','price'].includes(view));cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
-  $('dotMore').hidden=!oc;
+  $('dotMore').hidden=!oc&&!cw;
 }
 function go(v){
   if(v==='more'){$('moreMe').textContent=me||'';$('moreW').hidden=false;return}
