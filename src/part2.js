@@ -152,6 +152,15 @@ async function loadAll0(){
           const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;await bindRow(r,x.id);made++}
         else for(const it of m)if(it.grp!=='Вакцины'){const {error}=await sb.from('items').update({grp:'Вакцины'}).eq('id',it.id);if(error)throw error;it.grp='Вакцины';moved++}}
       await metaSave({__mig_vacc:new Date().toISOString()});bumpGen();if(made||moved)setTimeout(()=>toast(t('Вакцины: добавлено {a}, перенесено в категорию {b}',{a:made,b:moved})),1500)}catch(e){console.warn(e)}}
+  /* вакцина от бешенства: одна позиция на складе, цена для кошек 100, для собак 90 */
+  if(isAdmin&&typeof metaSave==='function'&&BINDS.__mig_vacc&&!BINDS.__mig_rab_px){
+    try{bumpGen();const tx=x=>[x.name,x.name_he,x.name_en].join(' ');
+      const c=Object.values(items).filter(x=>!isTier(x)&&/rabies|rabisin|כלבת|бешен|nobivac r\b/i.test(tx(x))&&!/test|בדיק|тест/i.test(tx(x))).sort((a,b)=>(+b.qty>0)-(+a.qty>0));
+      const v=c[0];
+      if(v){const ks=tierKids(v);
+        for(const [re,lbl,pr] of [[/cat|חתול|кош/i,'לחתולים',100],[/dog|כלב(?!ת)|соб/i,'לכלבים',90]]){const k=ks.find(x=>re.test(doseLbl(x,v)));
+          if(!k)await addTier(v,lbl,pr);else if(noPrice(k)){const {error}=await sb.from('items').update({sell_price:pr}).eq('id',k.id);if(error)throw error;k.sell_price=pr}}}
+      await metaSave({__mig_rab_px:new Date().toISOString()});bumpGen()}catch(e){console.warn(e)}}
   if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_advocate){
     const adv=Object.values(items).filter(it=>/advocate|אד[ו]?וו?קאט|אדבוקט|адвокат/i.test([it.name,it.name_he,it.name_en].join(' ')));
     try{for(const it of adv){const p={};if(it.supplier!==VETMARKET)p.supplier=VETMARKET;if(it.grp!==FLEA)p.grp=FLEA;if(Object.keys(p).length){const {error}=await sb.from('items').update(p).eq('id',it.id);if(error)throw error;Object.assign(it,p)}}
