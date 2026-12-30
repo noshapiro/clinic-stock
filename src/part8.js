@@ -241,7 +241,7 @@ const SI_MM={no:'SI266027372',date:'2026-12-30',L:[
 ['SH26065869','AW04075','Feline cNT-proBNP test, 10 tests','בדיקת proBNP לחתולים',1,0,800,'Тесты',[/pro\s*-?\s*bnp|\bbnp\b/,/feline|cat|חתול/]],
 ['SH26065869','AW03869','Canine pancreas-specific lipase (CPL) test, 10 tests','בדיקת CPL לכלבים',1,0,800,'Тесты',[/\bcpl\b|pancreas|לבלב/]]
 ]};
-let siRows=[],siPick={},siOn={};
+let siRows=[],siPick={},siOn={},siQty={};
 const siDigits=s=>String(s||'').replace(/\D+/g,'');
 function siLoaded(sh){const d=siDigits(sh);return receipts.find(r=>{const x=siDigits(r.number);return x&&(x.includes(d)||d.includes(x)&&x.length>=6)})||null}
 function siMatch(L){const tx=it=>[it.name,it.name_he,it.name_en].join(' ');
@@ -260,13 +260,14 @@ function renderSI(){
   $('siBody').innerHTML=siRows.map(r=>{const it=items[siPick[r.code]],cur=it&&it.buy_price!=null?+it.buy_price:null,diff=!it||cur==null||Math.abs(cur-r.p)>0.005;
     return `<tr><td class="ck"><input type="checkbox" data-sion="${esc(r.code)}"${siOn[r.code]?' checked':''}></td>
     <td><b dir="auto">${esc(r.he)}</b><div class="muted small" dir="ltr">${esc(r.en)}</div><div class="muted small ltr">${esc(r.code)} · ${r.notes.map(esc).join(', ')}</div></td>
-    <td class="n">${fmtN(r.q)}${r.b?`<div class="muted small">+${fmtN(r.b)} ${esc(t('бонус'))}</div>`:''}</td>
-    <td class="n"><b>${fmtP(r.p)}</b></td>
-    <td><input list="siDL" data-sipick="${esc(r.code)}" value="${it?esc(siLabel(it)):''}" placeholder="${esc(t('новая позиция — будет добавлена'))}" style="width:100%;min-width:280px" dir="auto">${it?`<div class="muted small">${esc(t('закупка сейчас'))}: ${cur==null?'—':fmtP(cur)}${diff?` → <b>${fmtP(r.p)}</b>`:' ✓'}${!it.supplier?' · '+esc(t('без поставщика')):''}</div>`:`<div class="small" style="color:var(--acc)">${esc(t('Нет на складе — добавится с остатком 0'))} · ${esc(t(r.grp))}</div>`}</td></tr>`}).join('');
+    <td class="n">${esc(t('заказано'))}: ${fmtN(r.q)}${r.b?`<div class="muted small">+${fmtN(r.b)} ${esc(t('бонус'))}</div>`:''}</td>
+    <td class="n"><b>₪ ${fmtP(r.p)}</b><div class="muted small">${esc(t('за уп.'))}</div></td>
+    <td><input list="siDL" data-sipick="${esc(r.code)}" value="${it?esc(siLabel(it)):''}" placeholder="${esc(t('новая позиция — будет добавлена'))}" style="width:100%;min-width:280px" dir="auto">${it?`<div class="muted small">${esc(t('закупка сейчас'))}: ${cur==null?'—':fmtP(cur)}${diff?` → <b>${fmtP(r.p)}</b>`:' ✓'}${!it.supplier?' · '+esc(t('без поставщика')):''}</div>`:`<div class="small" style="color:var(--acc);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${esc(t('Нет на складе — добавится, остаток:'))} <input data-siqty="${esc(r.code)}" inputmode="decimal" value="${siQty[r.code]??(r.q+r.b)}" style="width:70px;min-height:32px;padding:4px 8px"> ${esc(t('уп.'))} · ${esc(t(r.grp))}</div>`}</td></tr>`}).join('');
   const n=siRows.filter(r=>siOn[r.code]).length;$('siApply').textContent=n?t('Применить ({n})',{n}):t('Применить');$('siApply').disabled=!n;
 }
 document.addEventListener('change',e=>{
   const c=e.target.closest&&e.target.closest('[data-sion]');if(c){siOn[c.dataset.sion]=c.checked;renderSI();return}
+  const qn=e.target.closest&&e.target.closest('[data-siqty]');if(qn){siQty[qn.dataset.siqty]=Math.max(0,num(qn.value)||0);return}
   const p=e.target.closest&&e.target.closest('[data-sipick]');if(p){const v=p.value.trim(),it=Object.values(items).find(x=>!isTier(x)&&siLabel(x)===v);siPick[p.dataset.sipick]=it?it.id:'';siOn[p.dataset.sipick]=true;renderSI()}
 });
 document.addEventListener('click',async e=>{
@@ -278,6 +279,13 @@ document.addEventListener('click',async e=>{
     toast(t('Проверьте строки и количество. Если остатки уже посчитаны инвентаризацией после этой поставки — не проводите, иначе количество задвоится.'),{ms:9000});return}
   if(!e.target.closest('#siApply'))return;
   const b=$('siApply');b.disabled=true;let up=0,add=0,err=0;
+  /* новые позиции с количеством — одним приходом по счёту (видно в «Приходе», с ценой) */
+  const recL=siRows.filter(r=>siOn[r.code]&&!items[siPick[r.code]]&&(siQty[r.code]??(r.q+r.b))>0).map(r=>({name:r.he,name_he:r.he,name_en:r.en,packs:siQty[r.code]??(r.q+r.b),per_pack:1,unit:'',price:r.p,batch:'',expiry:'',grp:r.grp,match:null,_code:r.code}));
+  if(recL.length){try{const p={date:SI_MM.date,supplier:MM_SUP,number:SI_MM.no,lines:recL.map(({_code,...l})=>l)};const {data:rid,error}=await sb.rpc('apply_receipt',{p});if(error)throw error;
+      pushUndo(t('поступление от {d}',{d:fmtD(p.date)}),{receipt:rid});await loadAll();
+      recL.forEach(l=>{const it=Object.values(items).find(x=>x.name_he===l.name_he&&x.name_en===l.name_en);if(it)siPick[l._code]=it.id;siOn[l._code]=false;add++;
+        if(it&&!it.supplier)setField(it.id,{supplier:MM_SUP}).catch(()=>{})})}
+    catch(er){err++;console.error(er);toast(t('Не удалось провести приход')+': '+(er.message||er),{err:true})}}
   for(const r of siRows){if(!siOn[r.code])continue;const id=siPick[r.code],it=items[id];
     try{if(it){const p={};if(it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005)p.buy_price=r.p;if(!it.supplier)p.supplier=MM_SUP;if(Object.keys(p).length){await setField(id,p);up++}}
       else{const row={name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:MM_SUP,buy_price:r.p,updated_by:me};
