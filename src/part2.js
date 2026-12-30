@@ -116,13 +116,18 @@ async function loadAll(){
     try{const re=/\btests?\b|test ?strip|\bsnap\b|\bfiv\b|felv|\bfip\b|\bfcv\b|\bfhv\b|parvo|giardi|probnp|\bbnp\b|3dx|4dx|בדיק|ערכת בדיקה|тест/i;const tl=Object.values(items).filter(it=>it.grp!=='Тесты'&&it.grp!=='Вакцины'&&re.test([it.name,it.name_he,it.name_en].join(' '))&&!/vacc|nobivac|purevax|felocell|versican|eurican|חיסון|вакцин/i.test([it.name,it.name_he,it.name_en].join(' ')));
       for(const it of tl){const {error}=await sb.from('items').update({grp:'Тесты'}).eq('id',it.id);if(error)throw error;it.grp='Тесты'}
       await metaSave({__mig_tests:new Date().toISOString()});if(tl.length)setTimeout(()=>toast(t('Тесты: {n} поз. перенесены в категорию «Тесты»',{n:tl.length})),1200)}catch(e){console.warn(e)}}
-  if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_alizin){
-    try{const al=Object.values(items).filter(it=>/alizin|אליזין|ализин/i.test([it.name,it.name_he,it.name_en].join(' ')));
-      let vial=al.find(it=>/10 ?(ml|мл|מ"ל)/i.test(it.name_en||'')&&/vial|флакон|בקבוקון/i.test([it.name_en,it.name_he].join(' ')));
-      if(!vial){const {data,error}=await sb.from('items').insert({name:'אליזין זריקה בקבוקון 10 מ"ל',name_he:'אליזין זריקה בקבוקון 10 מ"ל',name_en:'Alizin, injection, vial 10 ml',grp:'Инъекции',unit:'флак.',per_pack:1,qty:0,min_packs:0,updated_by:me}).select('*');if(error)throw error;vial=fix(data[0]);items[vial.id]=vial}
-      const tiers=new Set([...(BINDS.__tiers||[]),...al.filter(it=>it.id!==vial.id).map(it=>it.id)]);
-      await metaSave({__tiers:[...tiers],'אליזין|Alizin':vial.id,__mig_alizin:new Date().toISOString()});TIERS=tiers;
-    }catch(e){console.warn(e)}}
+  /* один препарат на складе (флакон), а цены по дозе/весу — строки «только мехирон» */
+  const tierGroup=async(flag,re,vialRe,vial0,rowKey)=>{if(!isAdmin||typeof metaSave!=='function'||BINDS[flag])return;
+    try{const all=Object.values(items).filter(it=>re.test([it.name,it.name_he,it.name_en].join(' ')));
+      const tierLike=it=>!(+it.qty>0)&&/((up to|עד|до)\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?)\s*(kg|ק"ג|кг|ml|מ"ל|мл)/i.test([it.name_en,it.name_he].join(' '));
+      /* флакон: уже существующая складская позиция (из накладной, с остатком или «vial»), иначе создаём */
+      let vial=all.filter(it=>!tierLike(it)).sort((a,b)=>(+b.qty>0)-(+a.qty>0)||(!!b.last_in)-(!!a.last_in)||vialRe.test(b.name_en||'')-vialRe.test(a.name_en||''))[0];
+      if(!vial){const {data,error}=await sb.from('items').insert({...vial0,name:vial0.name_he,per_pack:1,qty:0,min_packs:0,updated_by:me}).select('*');if(error)throw error;vial=fix(data[0]);items[vial.id]=vial}
+      const tiers=new Set([...(BINDS.__tiers||[]),...all.filter(it=>it.id!==vial.id&&tierLike(it)).map(it=>it.id)]);
+      await metaSave({__tiers:[...tiers],[rowKey]:vial.id,[flag]:new Date().toISOString()});TIERS=tiers;
+    }catch(e){console.warn(e)}};
+  await tierGroup('__mig_alizin',/alizin|אליזין|ализин/i,/vial|флакон|בקבוקון/i,{name_he:'אליזין זריקה בקבוקון 10 מ"ל',name_en:'Alizin, injection, vial 10 ml',grp:'Инъекции',unit:'флак.'},'אליזין|Alizin');
+  await tierGroup('__mig_convenia',/convenia|קונבני|конвени/i,/vial|флакон|בקבוקון/i,{name_he:'קונבניה זריקה בקבוקון',name_en:'Convenia, injection, vial',grp:'Инъекции',unit:'флак.'},'קונבניה|Convenia');
   if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_advocate){
     const adv=Object.values(items).filter(it=>/advocate|אד[ו]?וו?קאט|אדבוקט|адвокат/i.test([it.name,it.name_he,it.name_en].join(' ')));
     try{for(const it of adv){const p={};if(it.supplier!==VETMARKET)p.supplier=VETMARKET;if(it.grp!==FLEA)p.grp=FLEA;if(Object.keys(p).length){const {error}=await sb.from('items').update(p).eq('id',it.id);if(error)throw error;Object.assign(it,p)}}
