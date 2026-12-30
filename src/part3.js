@@ -54,7 +54,7 @@ function renderStock(){
   $('stockSub').textContent=t('{n} позиций',{n:list.length})+(nLow?' · '+t('{n} заканчиваются',{n:nLow}):'')+(nExp?' · '+t('{n} с коротким сроком',{n:nExp}):'');
   const row=it=>{
     const e=nearExp(it),soon=e&&e<=s,pk=stepPack[it.id]&&it.per_pack>1;
-    const su=pk?PK():uL(it.unit);
+    const su=pk||bagW(it)?PK():uL(it.unit);
     return `<div class="irow${isLow(it)?' low':''}">
       <span class="ck"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))} ${esc(nm(it))}"></span>
       <button class="nm" data-open="${esc(it.id)}"><b dir="auto" style="text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(gL(it.grp))}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span><span class="enm" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</span></button>
@@ -82,18 +82,19 @@ $('invBody').onchange=e=>onPick(e,$('ckStock'),$('delStock'),()=>stockIds);
 async function quick(id,sign,pcsOverride,reason){
   const it=items[id];if(!it)return;
   const pk=stepPack[id]&&it.per_pack>1;
-  const pcs=pcsOverride||(pk?it.per_pack:1);
+  const pcs=pcsOverride||(pk?it.per_pack:(bagW(it)||1));
   const delta=sign*pcs;
   if(sign<0&&it.qty<=0){toast(t('Остаток уже 0'),{err:true});return}
   const r=reason||(sign<0?'На приёме':'Добавлено вручную');
   try{
     await move(id,delta,sign<0?'out':'adjust',r,'');
-    const u=pushUndo((sign<0?'−':'+')+fmtN(pcs)+' '+uL(it.unit)+' · '+nm(it),{move:{id,delta}});
+    const bw=bagW(it),lbl=bw?fmtN(r2(pcs/bw))+' '+PK():fmtN(pcs)+' '+uL(it.unit);
+    const u=pushUndo((sign<0?'−':'+')+lbl+' · '+nm(it),{move:{id,delta}});
     renderView();if(drawerId===id)renderDrawer();
     const acts=[];
     if(sign<0&&hasV2&&!reason)acts.push({label:t('Причина'),box:true,fn:()=>pickReason(id)});
     acts.push({label:t('Отменить'),fn:()=>doUndo(u)});
-    toast(`${sign<0?'−':'+'}${fmtN(pcs)} ${uL(it.unit)} · ${nm(it)}${sign<0?' · '+t(r).toLowerCase():''}`,{acts});
+    toast(`${sign<0?'−':'+'}${lbl} · ${nm(it)}${sign<0?' · '+t(r).toLowerCase():''}`,{acts});
   }catch(e){fail('Не удалось',e)}
 }
 function pickReason(id){

@@ -204,10 +204,22 @@ const inStock=it=>it.qty>0||!!it.last_in||it.min_packs>0||(typeof LISTED!=='unde
 const bOf=id=>batches.filter(b=>b.item_id===id&&+b.qty>0).sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||String(a.created_at).localeCompare(String(b.created_at)));
 function nearExp(it){const bs=bOf(it.id).filter(b=>b.expiry);return bs.length?bs[0].expiry:(it.qty>0?it.expiry:null)||null}
 const soonD=()=>plusDays(60);
+/* корм на вес: вес мешка/банки из названия → считаем в упаковках */
+const BAG_RE=/(\d+(?:[.,]\d+)?)\s*(kg|кг|ק\s*["״']?\s*ג|g\b|גרם|гр?\b)/i;
+function bagW(it){const u=normUnit(it.unit);if((u!=='кг'&&u!=='г')||(+it.per_pack||1)>1)return 0;
+  const m=String([it.name_en,it.name_he,it.name].filter(Boolean).join(' ')).match(BAG_RE);if(!m)return 0;
+  const w=num(m[1]),wu=/^(kg|кг|ק)/i.test(m[2])?'кг':'г';if(!w)return 0;return wu===u?w:wu==='кг'?w*1000:w/1000}
+const PILL_SVG='<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-4px"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.7"/><path d="M5 12h14" stroke="currentColor" stroke-width="1.7"/></svg>';
+const CAPS_SVG='<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-4px"><g transform="rotate(-40 12 12)"><path d="M12 7.5H7.5a4.5 4.5 0 0 0 0 9H12z" fill="currentColor" fill-opacity=".55"/><rect x="3" y="7.5" width="18" height="9" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/></g></svg>';
+function unitIc(unit){const n=normUnit(unit),l=uL(unit);
+  if(n==='таб')return `<span title="${esc(l)}" aria-label="${esc(l)}">${PILL_SVG}</span>`;
+  if(n==='капс')return `<span title="${esc(l)}" aria-label="${esc(l)}">${CAPS_SVG}</span>`;
+  return esc(l)}
 function qtyTxt(it,html=true){
-  const u=uL(it.unit);
-  if(it.per_pack>1)return (html?`<b>${fmtN(packsOf(it))} ${PK()}</b>`:`${fmtN(packsOf(it))} ${PK()}`)+` · ${fmtN(it.qty)} ${esc(u)}`;
-  return html?`<b>${fmtN(it.qty)} ${esc(u)}</b>`:`${fmtN(it.qty)} ${u}`;
+  const u=uL(it.unit),w=bagW(it);
+  if(w){const n=fmtN(r2(it.qty/w));return html?`<b title="${fmtN(it.qty)} ${esc(u)}">${n} ${PK()}</b>`:`${n} ${PK()}`}
+  if(it.per_pack>1)return (html?`<b>${fmtN(packsOf(it))} ${PK()}</b>`:`${fmtN(packsOf(it))} ${PK()}`)+` · ${fmtN(it.qty)} ${html?unitIc(it.unit):u}`;
+  return html?`<b>${fmtN(it.qty)} ${unitIc(it.unit)}</b>`:`${fmtN(it.qty)} ${u}`;
 }
 const inOrder=it=>it.order_qty>0||(it.order_qty!==0&&inStock(it)&&isLow(it));
 const suggest=it=>it.order_qty>0?it.order_qty:Math.max(1,Math.ceil(it.min_packs*2-packsOf(it)));

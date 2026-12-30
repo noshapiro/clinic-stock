@@ -71,11 +71,12 @@ async function qeRoundRows(){
   const {data,error}=await sb.from('count_rounds').select('done_at,title,rows,status').order('done_at',{ascending:false}).limit(20);
   qeRows=error?[]:(data||[]).filter(r=>r.status!=='draft');return qeRows;
 }
-function qePcs(){const it=items[qeId],n=num($('qeN').value);if(n==null||isNaN(n)||n<0)return null;return $('qeU').value==='pk'?r2(n*(+it.per_pack||1)):n}
+const qeF=it=>(+it.per_pack||1)>1?+it.per_pack:(bagW(it)||1);
+function qePcs(){const it=items[qeId],n=num($('qeN').value);if(n==null||isNaN(n)||n<0)return null;return $('qeU').value==='pk'?r2(n*qeF(it)):n}
 async function openQe(id){
   const it=items[id];if(!it)return;qeId=id;
   $('qeT').textContent=nm(it);$('qeNow').innerHTML=esc(t('Сейчас на складе'))+': '+qtyTxt(it);
-  const pp=+it.per_pack||1;
+  const pp=qeF(it);
   $('qeU').innerHTML=(pp>1?`<option value="pk">${esc(PK())} (${esc(t('по {n}',{n:pp}))} ${esc(uL(it.unit))})</option>`:'')+`<option value="u">${esc(uL(it.unit)||PK())}</option>`;
   $('qeU').value=pp>1?'pk':'u';
   $('qeN').value='';$('qeMsg').textContent='';$('qeRnd').innerHTML='';
@@ -83,7 +84,7 @@ async function openQe(id){
   const rs=await qeRoundRows();if(qeId!==id)return;
   for(const r of rs){const row=(r.rows||[]).find(x=>x.v!=null&&((x.ids||[]).includes(id)||(x.he&&x.he===heOf(it))));
     if(row){const target=recTarget(it,row),d=String(r.done_at||'').slice(0,10);
-      const txt=pp>1?`${fmtN(r2(target/pp))} ${PK()} · ${fmtN(target)} ${uL(it.unit)}`:`${fmtN(target)} ${uL(it.unit)}`;
+      const txt=pp>1?`${fmtN(r2(target/pp))} ${PK()}`+(bagW(it)?'':` · ${fmtN(target)} ${uL(it.unit)}`):`${fmtN(target)} ${uL(it.unit)}`;
       $('qeRnd').innerHTML=`<span class="muted">${esc(t('По обходу'))} ${esc(fmtDs(d))}: </span><b>${esc(txt)}</b>`+(r2(target-it.qty)?` <button class="s" id="qeFromRnd" data-v="${target}">${esc(t('Поставить как в обходе'))}</button>`:` <span class="chip c-ok">${esc(t('совпадает'))}</span>`);
       break}}
 }
@@ -98,7 +99,7 @@ async function qeDo(kind,pcsOverride){
     await move(qeId,delta,delta<0&&kind==='sub'?'out':'adjust',kind==='sub'?'На приёме':kind==='set'?'Пересчёт':'Добавлено вручную','');
     const u=pushUndo((delta<0?'−':'+')+fmtN(Math.abs(delta))+' '+uL(it.unit)+' · '+nm(it),{move:{id:qeId,delta}});
     $('qeDlg').hidden=true;renderView();if(drawerId===qeId)renderDrawer();
-    toast(`${delta<0?'−':'+'}${fmtN(Math.abs(delta))} ${uL(it.unit)} · ${nm(it)} → ${qtyTxt(items[qeId],false)}`,{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});
+    toast(`${delta<0?'−':'+'}${bagW(it)?fmtN(r2(Math.abs(delta)/bagW(it)))+' '+PK():fmtN(Math.abs(delta))+' '+uL(it.unit)} · ${nm(it)} → ${qtyTxt(items[qeId],false)}`,{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]});
   }catch(e){fail('Не удалось',e)}
 }
 document.addEventListener('click',e=>{
