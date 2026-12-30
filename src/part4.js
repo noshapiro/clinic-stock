@@ -303,6 +303,7 @@ async function loadMyProfile(){
   const {data}=await sb.from('members').select('*').ilike('email',me).maybeSingle();
   hasProfiles=!!data&&('avatar' in data);
   if(!data)return;
+  if(!hasProfiles)Object.assign(data,PROF[String(me).toLowerCase()]||{});
   const nmv=data.name||who(me);$('meName').textContent=nmv;
   for(const id of ['meAva','meAva2']){const el=$(id);if(data.avatar){el.innerHTML=`<img src="${esc(data.avatar)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`}else el.textContent=(nmv[0]||'·').toUpperCase()}
   myProfile=data;
@@ -312,23 +313,23 @@ async function loadTeam(){
   if(!isAdmin)return;
   const {data,error}=await sb.from('members').select('*').order('added_at');
   if(error){$('teamMsg').textContent=error.message;return}
-  team=data;hasProfiles=data.some(m=>'avatar' in m);
-  $('teamBody').innerHTML=data.map(m=>{const mine=norm(m.email)===norm(me);
-    return `<tr><td><div style="display:flex;gap:10px;align-items:center">${avaHtml(m)}<div style="min-width:0">${hasProfiles?`<input class="tname" data-tn="${esc(m.email)}" value="${esc(m.name||'')}" placeholder="${esc(who(m.email))}" aria-label="${esc(t('Имя'))}">`:`<b>${esc(who(m.email))}</b>`}<div class="muted small ltr">${esc(m.email)}</div></div></div></td>
+  hasProfiles=data.some(m=>'avatar' in m);team=hasProfiles?data:data.map(m=>({...m,...(PROF[String(m.email).toLowerCase()]||{})}));
+  $('teamBody').innerHTML=team.map(m=>{const mine=norm(m.email)===norm(me);
+    return `<tr><td><div style="display:flex;gap:10px;align-items:center">${avaHtml(m)}<div style="min-width:0">${true?`<input class="tname" data-tn="${esc(m.email)}" value="${esc(m.name||'')}" placeholder="${esc(who(m.email))}" aria-label="${esc(t('Имя'))}">`:`<b>${esc(who(m.email))}</b>`}<div class="muted small ltr">${esc(m.email)}</div></div></div></td>
     <td><select data-trole="${esc(m.email)}"${mine?' disabled title="'+esc(t('Свою роль поменять нельзя'))+'"':''}><option value="staff"${m.role!=='admin'?' selected':''}>${esc(t('Сотрудник'))}</option><option value="admin"${m.role==='admin'?' selected':''}>${esc(t('Администратор'))}</option></select></td>
     <td>${fmtD(String(m.added_at).slice(0,10))}</td>
     <td class="n">${mine?`<span class="muted small">${esc(t('это вы'))}</span>`:`<button class="s" data-rm="${esc(m.email)}">${esc(t('Убрать доступ'))}</button>`}</td></tr>`}).join('');
-  $('teamNoProf').hidden=hasProfiles||!data.length;
+  $('teamNoProf').hidden=true;
 }
 $('teamForm').onsubmit=async e=>{e.preventDefault();const email=$('tEmail').value.trim().toLowerCase();
-  const row={email,role:$('tRole').value};const nmv=$('tName').value.trim();if(nmv&&hasProfiles)row.name=nmv;
+  const row={email,role:$('tRole').value};const nmv=$('tName').value.trim();if(nmv&&hasProfiles)row.name=nmv;else if(nmv)profSave(email,{name:nmv}).catch(()=>{});
   const {error}=await sb.from('members').upsert(row);
   $('teamMsg').textContent=error?error.message:t('Добавлено: {e}. Пусть сотрудник зарегистрируется с этой почтой.',{e:email});
   if(!error){$('tEmail').value='';$('tName').value='';loadTeam()}};
 $('teamBody').addEventListener('change',async e=>{
   const r=e.target.closest('[data-trole]'),n=e.target.closest('[data-tn]');
   if(r){const {error}=await sb.from('members').update({role:r.value}).eq('email',r.dataset.trole);$('teamMsg').textContent=error?error.message:t('Роль изменена: {e} — {r}',{e:r.dataset.trole,r:t(r.value==='admin'?'Администратор':'Сотрудник')});loadTeam()}
-  if(n){const {error}=await sb.from('members').update({name:n.value.trim()}).eq('email',n.dataset.tn);$('teamMsg').textContent=error?error.message:t('Сохранено');if(norm(n.dataset.tn)===norm(me))loadMyProfile()}
+  if(n){const {error}=hasProfiles?await sb.from('members').update({name:n.value.trim()}).eq('email',n.dataset.tn):await profSave(n.dataset.tn,{name:n.value.trim()}).then(()=>({}),e=>({error:e}));$('teamMsg').textContent=error?error.message:t('Сохранено');if(norm(n.dataset.tn)===norm(me))loadMyProfile()}
 });
 $('teamBody').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=t('Точно убрать?');setTimeout(()=>{b.dataset.sure='';b.textContent=t('Убрать доступ')},3000);return}
@@ -337,17 +338,21 @@ $('teamBody').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)retu
 function openProfile(){
   $('pfEmail').textContent=me;$('pfRole').textContent=t(isAdmin?'Администратор':'Сотрудник');
   $('pfName').value=(myProfile&&myProfile.name)||'';$('pfName').placeholder=who(me);
-  $('pfAva').innerHTML=avaHtml(myProfile||{email:me},'big');$('pfMsg').textContent=hasProfiles?'':t('Чтобы сохранять имя и аватарку, нужно один раз обновить базу (SQL db/update-v4.sql).');
+  $('pfAva').innerHTML=avaHtml(myProfile||{email:me},'big');$('pfMsg').textContent='';
   $('pfDlg').hidden=false;
 }
 let pfPic=undefined;
+/* имя и аватарка без отдельных колонок в базе: хранятся в общей служебной записи */
+async function profSave(email,patch){const k=String(email).toLowerCase(),all={...(BINDS.__prof||{})},cur={...(all[k]||{})};
+  if('name' in patch)cur.name=patch.name;if('avatar' in patch){if(patch.avatar)cur.avatar=patch.avatar;else delete cur.avatar}
+  all[k]=cur;await metaSave({__prof:all});PROF=all}
 function shrinkImg(file){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const S=160,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
   const s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,S,S);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.85))};img.onerror=no;img.src=URL.createObjectURL(file)})}
 $('pfFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pfPic=await shrinkImg(f);$('pfAva').innerHTML=`<img class="ava big" src="${pfPic}" alt="">`}catch(_){toast(t('Не удалось открыть картинку'),{err:true})}e.target.value=''};
 $('pfDel').onclick=()=>{pfPic=null;$('pfAva').innerHTML=avaHtml({email:me,name:$('pfName').value},'big')};
 $('pfSave').onclick=async()=>{
   const row={name:$('pfName').value.trim()};if(pfPic!==undefined)row.avatar=pfPic;
-  const {error}=await sb.from('members').update(row).ilike('email',me);
+  const {error}=hasProfiles?await sb.from('members').update(row).ilike('email',me):await profSave(me,row).then(()=>({}),e=>({error:e}));
   if(error){$('pfMsg').textContent=error.message;return}
   pfPic=undefined;$('pfDlg').hidden=true;await loadMyProfile();toast(t('Профиль сохранён'));if(view==='team')loadTeam();
 };

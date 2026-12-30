@@ -303,7 +303,8 @@ function expiringBatches(){
   });
   return out.sort((a,b)=>a.b.expiry.localeCompare(b.b.expiry));
 }
-const who=e=>{if(!e)return'';const n=String(e).split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)};
+let PROF={};
+const who=e=>{if(!e)return'';{const p=PROF[String(e).toLowerCase()];if(p&&p.name)return p.name}const n=String(e).split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)};
 function timeTxt(ts){
   const d=new Date(ts),now=new Date(),y=new Date();y.setDate(now.getDate()-1);
   const hm=d.toLocaleTimeString(lang==='he'?'he-IL':'ru-RU',{hour:'2-digit',minute:'2-digit'});
