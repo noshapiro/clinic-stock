@@ -3,7 +3,7 @@
 function greet(){const h=new Date().getHours();return t(h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер')}
 function renderHome(){
   const list=Object.values(items).filter(inStock);
-  const low=list.filter(isLow),exp=expiringBatches(),ord=orderList();
+  const low=list.filter(it=>isLow(it)&&!noOrder(it)),exp=expiringBatches(),ord=orderList();
   const ordSum=ord.reduce((s,it)=>s+(it.buy_price||0)*suggest(it),0);
   const sups=new Set(ord.map(it=>it.supplier||'—')).size;
   const dateTxt=new Date().toLocaleDateString(lang==='he'?'he-IL':'ru-RU',{weekday:'long',day:'numeric',month:'long'});
@@ -58,7 +58,7 @@ function renderStock(){
     const su=pk||bagW(it)?PK():uL(it.unit);
     return `<div class="irow${isLow(it)?' low':''}">
       <span class="ck"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))} ${esc(nm(it))}"></span>
-      <button class="nm" data-open="${esc(it.id)}"><b dir="auto" style="text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(gL(it.grp))}${$('stockSort').value==='sup'?' · <b>'+esc(it.supplier?canonSup(it.supplier):t('без поставщика'))+'</b>':''}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span><span class="enm" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</span></button>
+      <button class="nm" data-open="${esc(it.id)}"><b dir="auto" style="text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(gL(it.grp))}${noOrder(it)?' · <span title="'+esc(t('Не предлагать к заказу'))+'">⊘ '+esc(t('не заказываем'))+'</span>':''}${$('stockSort').value==='sup'?' · <b>'+esc(it.supplier?canonSup(it.supplier):t('без поставщика'))+'</b>':''}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span><span class="enm" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</span></button>
       <span class="q"><button class="astext qe" data-qe="${esc(it.id)}" title="${esc(t('Ввести количество'))}">${qtyTxt(it)} <span class="muted" aria-hidden="true">✎</span></button>${isLow(it)?' <span class="chip c-warn" style="font-size:12px">'+esc(t('мало'))+'</span>':''}</span>
       <span class="exp">${e?(soon?`<span class="chip ${e<today()?'c-warn':'c-amber'}">${fmtD(e)}</span>`:fmtD(e)):'<span class="miss">—</span>'}</span>
       <span class="qa step"><button data-qm="${esc(it.id)}" aria-label="${esc(t('Списать'))} 1 ${esc(su)}">−</button><button data-qp="${esc(it.id)}" aria-label="${esc(t('Добавить'))} 1 ${esc(su)}">+</button>${it.per_pack>1?`<button class="u" data-qu="${esc(it.id)}" aria-label="${esc(t('Единица'))}">${esc(su)}</button>`:`<span class="u chip c-acc" style="min-height:0;height:auto">${esc(su)}</span>`}</span>
@@ -146,6 +146,7 @@ function renderDrawer(){
     <button data-dw="in" style="flex:1">+ ${esc(t('Приход'))}</button>
     <button data-dw="edit">${esc(t('Изменить'))}</button>
     ${hasV2&&!inOrder(it)?`<button data-dw="ord">${esc(t('В заказ'))}</button>`:''}
+    ${hasV2?(noOrder(it)?`<button data-dw="reord" title="${esc(t('Снова предлагать к заказу, когда остаток ниже минимума'))}">↺ ${esc(t('Снова заказываем'))}</button>`:`<button data-dw="noord" title="${esc(t('Не предлагать к заказу, даже если остаток 0'))}">⊘ ${esc(t('Пока не заказываем'))}</button>`):''}
   </div>
   ${dw.open==='wo'?`<div class="wobox">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="flex:1">${esc(t('Списать'))}</b>
@@ -189,6 +190,7 @@ $('drawer').onclick=async e=>{
   if(a==='wo'||a==='in'){dw.open=dw.open===a?'':a;renderDrawer();return}
   if(a==='edit'){openEdit(it.id);return}
   if(a==='bind'){openScan('bind',it.id);return}
+  if(a==='noord'||a==='reord'){try{await setField(it.id,{order_qty:a==='noord'?0:null});toast(a==='noord'?t('Не заказываем')+': '+nm(it):t('Снова заказываем')+': '+nm(it));renderView();renderDrawer();buildNav()}catch(err){fail('Не удалось',err)}return}
   if(a==='ord'){try{await setField(it.id,{order_qty:suggest(it)});toast(t('Добавлено в список к заказу'),{acts:[{label:t('Открыть'),fn:()=>{closeDrawer();go('order')}}]});renderView();renderDrawer()}catch(err){fail('Не удалось',err)}return}
   if(a==='woGo'){
     const pcs=dw.pk&&it.per_pack>1?dw.n*it.per_pack:dw.n;
@@ -475,7 +477,7 @@ function renderOrder(){
         <td class="c-st"><span class="step"><button data-oq="-1" aria-label="${esc(t('Меньше'))}">−</button><span class="v">${fmtN(suggest(it))}</span><button data-oq="1" aria-label="${esc(t('Больше'))}">+</button></span></td>
         <td class="n c-pr">${it.buy_price!=null?'₪ '+fmtM(it.buy_price):'—'}</td>
         <td class="n c-sum">${it.buy_price!=null?fmtS(it.buy_price*suggest(it)):'—'}</td>
-        <td class="n" style="white-space:nowrap">${hasV2?`<button class="s" data-orep="${esc(it.id)}" title="${esc(t('Заменить на другую позицию'))}" aria-label="${esc(t('Заменить на другую позицию'))}">⇄</button>`:''}${hasV2?`<button class="s" data-oq="done" title="${esc(t('Отметить заказанным — перейдёт в «Ожидаемые»'))}">✓ ${esc(t('Заказано'))}</button> `:''}<button class="s" data-oq="x" aria-label="${esc(t('Убрать из заказа'))}" title="${esc(t('Убрать из заказа'))}">✕</button></td></tr>`).join('')}
+        <td class="n" style="white-space:nowrap">${hasV2?`<button class="s" data-orep="${esc(it.id)}" title="${esc(t('Заменить на другую позицию'))}" aria-label="${esc(t('Заменить на другую позицию'))}">⇄</button>`:''}${hasV2?`<button class="s" data-oq="done" title="${esc(t('Отметить заказанным — перейдёт в «Ожидаемые»'))}">✓ ${esc(t('Заказано'))}</button> `:''}<button class="s" data-oq="x" aria-label="${esc(t('Пока не заказываем'))}" title="${esc(t('Пока не заказываем — убрать из заказа'))}">✕</button></td></tr>`).join('')}
       </tbody><tfoot><tr><td>${esc(t('Итого'))} · ${rows.length}</td><td></td><td></td><td></td><td class="n">${sum?fmtS(sum):'—'}</td><td></td></tr></tfoot></table></div>
       <p class="muted small" style="margin:12px 18px 6px">${esc(t('Сообщение поставщику'))}</p>
       <div class="msg" dir="${msgLang==='he'?'rtl':'ltr'}">${esc(msgText(sup,rows))}</div>

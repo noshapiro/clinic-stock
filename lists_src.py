@@ -60,7 +60,7 @@ W={'vac':[
  *dose('Libeo','ליביאו','Libeo',T,'libeo|ליביאו',['10','40']),
  *dose('Metrocare','מטרוקר','Metrocare',T,'metrocare|מטרוקר',['250','500']),
  ('Nutri-Plus гель (витамины для котят и щенят)','נוטרי פלוס ג\'ל','Nutri-Plus gel',P,'nutr[ai].?plus|נוטרי ?פלוס',0),
- ('Paraquin','פרקווין','Paraquin',P,'paraquin|פרקווין',0),
+ ('Naraquin','נרקווין','Naraquin',P,'naraquin|נרקווין|paraquin|פרקווין',0),
  ('PP Cat','PP Cat','PP Cat',P,'pp ?cat',0),
  ('Pro-Fibre','פרו פייבר','Pro-Fibre',P,'pro.?fib(re|er)|פרו ?פייבר',0),
  ('Пирантел','פירנטל','Pyrantel',T,'pyrantel|פירנטל',0),
