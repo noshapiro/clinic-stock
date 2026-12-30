@@ -150,13 +150,13 @@ W={'vac':[
 
 B={'vac':[
  ('Хламидия','כלמידיה','Chlamydia',V,'chlamyd|chlamid|כלמידיה',0),
- ('Тест FCV/FHV (калицивирус, герпес)','בדיקת FCV/FHV','FCV/FHV test',P,'fcv|fhv|calici|herpes',0),
- ('Тест FeLV/FIV','בדיקת FeLV/FIV','FeLV/FIV test',P,'felv',0),
- ('Тест FIP','בדיקת FIP','FIP test',P,'\\bfip\\b',0),
- ('Тест FIV Ab','בדיקת FIV Ab','FIV Ab test',P,'fiv & ab\\b & !felv',0),
- ('Тест-полоски Parvo','בדיקת פרבו','Parvo test strips',P,'parvo|פרבו',0),
- ('Тест-полоски Giardia','בדיקת ג\'יארדיה','Giardia test strips',P,'giardia|ג\'יארדיה|גיארדיה',0),
- ('Тесты proBNP','בדיקות proBNP','proBNP tests',P,'bnp',0),
+ ('Тест FCV/FHV (калицивирус, герпес)','בדיקת FCV/FHV','FCV/FHV test','Тесты','fcv|fhv|calici|herpes',0),
+ ('Тест FeLV/FIV','בדיקת FeLV/FIV','FeLV/FIV test','Тесты','felv',0),
+ ('Тест FIP','בדיקת FIP','FIP test','Тесты','\\bfip\\b',0),
+ ('Тест FIV Ab','בדיקת FIV Ab','FIV Ab test','Тесты','fiv & ab\\b & !felv',0),
+ ('Тест-полоски Parvo','בדיקת פרבו','Parvo test strips','Тесты','parvo|פרבו',0),
+ ('Тест-полоски Giardia','בדיקת ג\'יארדיה','Giardia test strips','Тесты','giardia|ג\'יארדיה|גיארדיה',0),
+ ('Тесты proBNP','בדיקות proBNP','proBNP tests','Тесты','bnp',0),
 ],'food':[
  ('Royal Canin Gastrointestinal собаки 12 кг','Royal Canin Gastrointestinal לכלבים 12 ק"ג','Royal Canin Gastrointestinal dog 12 kg',F,'gastro & @12 & !low ?fat|fib',0),
  ('Royal Canin Anallergenic','Royal Canin Anallergenic','Royal Canin Anallergenic',F,'anallergenic|analergenic',0),
@@ -242,9 +242,9 @@ B={'vac':[
 ]}
 
 Mo={'vac':[
- ('Тест-полоски для мочи','סטיקים לבדיקת שתן','Urine test strips',R,'urine|urin.*strip|שתן & strip|stick|סטיק',0),
- ('Тест-полоски глюкоза','סטיקים לבדיקת גלוקוז','Glucose test strips',R,'gluco & strip|stick|סטיק|רצוע',0),
- ('Тест-полоски креатинин','סטיקים לבדיקת קריאטינין','Creatinine test strips',R,'creatinin|קריאטינ',0),
+ ('Тест-полоски для мочи','סטיקים לבדיקת שתן','Urine test strips','Тесты','urine|urin.*strip|שתן & strip|stick|סטיק',0),
+ ('Тест-полоски глюкоза','סטיקים לבדיקת גלוקוז','Glucose test strips','Тесты','gluco & strip|stick|סטיק|רצוע',0),
+ ('Тест-полоски креатинин','סטיקים לבדיקת קריאטינין','Creatinine test strips','Тесты','creatinin|קריאטינ',0),
 ],'op':[
  ('Адреналин','אדרנלין','Adrenaline',I,'adrenal|epinephr|אדרנלין',0),
  ('Аэровент','אירובנט','Aerovent',K,'aerovent|אירובנט|ipratrop',0),

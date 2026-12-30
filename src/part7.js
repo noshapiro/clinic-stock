@@ -4,6 +4,7 @@ const SUPPL_RE=/wehemo|wewit|nutri.?plus|נוטרי ?פלוס|synbiotic|סינב
 const GUESS=[
   ['Оборудование',/analy[sz]|system ?vm|vm ?120|device|machine|centrifug|microscop|מערכת|מכשיר|מנתח|צנטריפוג|מיקרוסקופ|оборудован|анализатор/i],
   ['Вакцины',/vacc|nobivac|purevax|felocell|rabisin|חיסון|вакцин/i],
+  ['Тесты',/\btests?\b|test ?strip|\bsnap\b|\bfiv\b|felv|\bfip\b|\bfcv\b|\bfhv\b|parvo|giardi|probnp|\bbnp\b|3dx|4dx|בדיק|ערכת בדיקה|тест/i],
   ['Расходные материалы',/syring|needle|glove|catheter|gauze|tape|bandage|swab|tube|collar|מזרק|מחט|כפפ|קטטר|גזה|פלסטר|תחבוש|מבחנ|קולר|שקיות|כוסות|נייר/i],
   ['Мази и наружные',/oint|cream|gel\b|spray|shampoo|משחה|משחת|קרם|ג'ל|ספריי|שמפו|мазь|крем/i],
   ['Сиропы',/syrup|oral ?susp|oral ?solution|oil ?susp|propalin|סירופ|סוספנסיה|תרחיף|דרך הפה|сироп/i],

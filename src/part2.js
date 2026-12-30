@@ -25,7 +25,7 @@ const t=(s,v)=>{let r=(lang==='he'&&HE[s])||s;if(v)r=r.replace(/\{(\w+)\}/g,(_,k
 const U_HE={'таб':'טב׳','таб.':'טב׳','капс':'כמ׳','капс.':'כמ׳','амп':'אמפ׳','амп.':'אמפ׳','мл':'מ״ל','г':'גר׳','шт':'יח׳','шт.':'יח׳','флак':'בקב׳','флак.':'בקב׳','фл.':'בקב׳','доз':'מנות','пипетка':'פיפטה','уп.':'אר׳','уп':'אר׳','кг':'ק״ג','л':'ל׳'};
 const uL=u=>{u=u||'шт';return lang==='he'?(U_HE[u]||U_HE[String(u).toLowerCase()]||u):u};
 const PK=()=>lang==='he'?'אר׳':'уп.';
-const GROUPS=['Корма','Таблетки и капсулы','Инъекции','Вакцины','Капли и жидкости','Сиропы','Мази и наружные','Блохи и клещи','Добавки и витамины','Расходные материалы','Оборудование','Прочее'];
+const GROUPS=['Корма','Таблетки и капсулы','Инъекции','Вакцины','Тесты','Капли и жидкости','Сиропы','Мази и наружные','Блохи и клещи','Добавки и витамины','Расходные материалы','Оборудование','Прочее'];
 const gL=g=>t(GROUPS.includes(g)?g:'Прочее');
 const grpOpts=sel=>GROUPS.map(g=>`<option value="${esc(g)}"${g===(GROUPS.includes(sel)?sel:'Прочее')?' selected':''}>${esc(t(g))}</option>`).join('');
 const FOOD_RE=/hill['’]?s|הילס|royal\s*canin|רויאל\s*קני|purina|pro\s*plan|פורינה|\bspecific\b|ספסיפיק|farmina|פרמינה|פארמינה|\bmonge\b|\bacana\b|orijen|\bbrit\b|vet\s*life|prescription\s*diet|veterinary\s*diet|(^|[^a-z])[a-z]\s*\/\s*d([^a-z]|$)|gastro\s*intestinal|gastrointestinal|urinary\s*s\/?o|hypoallergenic|anallergenic|satiety|renal\s*select|early\s*renal|recovery\s*can|metabolic|derm\s*defense|פחית|שימורים|מזון|פאוץ|תבשיל|\bpouch\b|\bcans?\b|корм/i;
@@ -112,6 +112,10 @@ async function loadAll(){
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
   if(typeof loadBinds==='function')await loadBinds();
   /* разовые переносы по просьбе: выполняются один раз и помечаются в базе */
+  if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_tests){
+    try{const re=/\btests?\b|test ?strip|\bsnap\b|\bfiv\b|felv|\bfip\b|\bfcv\b|\bfhv\b|parvo|giardi|probnp|\bbnp\b|3dx|4dx|בדיק|ערכת בדיקה|тест/i;const tl=Object.values(items).filter(it=>it.grp!=='Тесты'&&it.grp!=='Вакцины'&&re.test([it.name,it.name_he,it.name_en].join(' '))&&!/vacc|nobivac|purevax|felocell|versican|eurican|חיסון|вакцин/i.test([it.name,it.name_he,it.name_en].join(' ')));
+      for(const it of tl){const {error}=await sb.from('items').update({grp:'Тесты'}).eq('id',it.id);if(error)throw error;it.grp='Тесты'}
+      await metaSave({__mig_tests:new Date().toISOString()});if(tl.length)setTimeout(()=>toast(t('Тесты: {n} поз. перенесены в категорию «Тесты»',{n:tl.length})),1200)}catch(e){console.warn(e)}}
   if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_alizin){
     try{const al=Object.values(items).filter(it=>/alizin|אליזין|ализин/i.test([it.name,it.name_he,it.name_en].join(' ')));
       let vial=al.find(it=>/10 ?(ml|мл|מ"ל)/i.test(it.name_en||'')&&/vial|флакон|בקבוקון/i.test([it.name_en,it.name_he].join(' ')));
