@@ -11,6 +11,14 @@ const LIST_KEYS=new Set();ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>
 const fromList=it=>it.name===it.name_he&&LIST_KEYS.has((it.name_he||'')+'|'+(it.name_en||''));
 /* привязки строк списков к позициям склада (общие для всех, хранятся в count_rounds kind='bind') */
 let BINDS={},bindRowId=null;
+/* исходные списки + правки пользователя (убранные/добавленные строки хранятся в базе) */
+const ROUNDS0=JSON.parse(JSON.stringify(ROUNDS));
+function applyListEdits(){
+  const hid=new Set(BINDS.__hiddenRows||[]),lh=new Set(BINDS.__listHide||[]),add=BINDS.__listAdd||[];
+  ROUNDS.forEach((L,li)=>L.secs.forEach((S,si)=>{const S0=ROUNDS0[li].secs[si];
+    S.rows=S0.rows.filter(r=>!hid.has(bKey(r))&&!lh.has(L.id+'|'+S.id+'|'+bKey(r))).concat(add.filter(a=>a.l===L.id&&a.s===S.id).map(a=>a.r));
+  }));
+}
 const bKey=r=>r.he+'|'+r.en;
 const boundOf=r=>{const id=BINDS[bKey(r)];return id&&items[id]?items[id]:null};
 async function loadBinds(){
@@ -19,7 +27,7 @@ async function loadBinds(){
   /* отклонённые подсказки — общие для всех устройств */
   TIERS=new Set(BINDS.__tiers||[]);
   /* строки списков, убранные вместе с позицией («Удалить отовсюду») */
-  const hid=new Set(BINDS.__hiddenRows||[]);if(hid.size)ROUNDS.forEach(L=>L.secs.forEach(S=>{S.rows=S.rows.filter(r=>!hid.has(bKey(r)))}));
+  applyListEdits();
   try{(BINDS.__chkIgn||[]).forEach(k=>chkIgn.add(k));(BINDS.__fxRej||[]).forEach(k=>fxRej.add(k));
     if(chkIgn.size>(BINDS.__chkIgn||[]).length||fxRej.size>(BINDS.__fxRej||[]).length)metaSave({__chkIgn:[...chkIgn],__fxRej:[...fxRej]}).catch(()=>{})}catch(_){}
 }
@@ -107,7 +115,7 @@ function renderRndBox(){
   const miss=isAdmin?missingRows():[];
   const hist=(rndHist||[]);
   $('rndBox').innerHTML=`<div class="card rbox">
-    <div class="rb-h"><div><b style="font-size:17px">${esc(t('Начать инвентаризацию'))}</b><div class="muted small">${esc(t('Обход по списку: отметьте ✓ или ↓, количество — по желанию'))}</div></div></div>
+    <div class="rb-h"><div><b style="font-size:17px">${esc(t('Начать инвентаризацию'))}</b><div class="muted small">${esc(t('Обход по списку: отметьте ✓ или ↓, количество — по желанию'))}</div></div>${isAdmin?`<button class="s" data-ledit>✎ ${esc(t('Редактировать списки'))}</button>`:''}</div>
     <div class="rb-btns">${ROUNDS.map(L=>`<button class="rb-go" data-rgo="${L.id}"><b>${esc(t(L.t))}</b><span class="muted small">${esc(t('{n} позиций',{n:L.secs.reduce((a,S)=>a+S.rows.length,0)}))}${(()=>{const h=hist.find(x=>x.kind===L.id);return h?' · '+esc(t('последний'))+' '+fmtD(String(h.done_at).slice(0,10)):''})()}</span></button>`).join('')}</div>
     ${rndDrafts.length?`<div class="rb-dr">${rndDrafts.map(d=>{const L=ROUNDS.find(x=>x.id===d.kind),tot=L?L.secs.reduce((a,S)=>a+S.rows.length,0):0,n=Object.values(d.marks||{}).filter(f=>f.m||(f.v!=null&&f.v!=='')).length;
       return `<div class="rb-hr"><span style="flex:1 1 220px"><b>${esc(t('Не завершён'))}: ${esc(t(d.title||''))}</b><span class="muted small"> · ${esc(t('начат'))} ${esc(fmtD(String(d.started_at||d.done_at).slice(0,10)))} · ${esc(t('Отмечено {a} из {b}',{a:n,b:tot}))}${d.by_email?' · '+esc(d.by_email):''}</span></span><button class="p" data-rres="${esc(d.id)}">${esc(t('Продолжить'))}</button></div>`}).join('')}</div>`:''}
@@ -373,3 +381,33 @@ $('recUndo').onclick=async()=>{
   $('recUndo').disabled=false;
 };
 $('recClose').onclick=()=>{$('recDlg').hidden=true};
+
+/* ===== Редактирование списков обхода ===== */
+let leList=null,leAddTo=null;
+const escRx=s=>String(s).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function openListEdit(){leList=leList||ROUNDS[0].id;renderListEdit();$('leDlg').hidden=false}
+function renderListEdit(){
+  $('leTabs').innerHTML=ROUNDS.map(L=>`<button type="button" data-lel="${L.id}" aria-pressed="${L.id===leList}">${esc(t(L.t))}</button>`).join('');
+  const L=ROUNDS.find(x=>x.id===leList);
+  $('leBody').innerHTML=L.secs.map(S=>`<div style="margin:6px 0 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg,#fff);padding:6px 0;z-index:1"><b>${esc(t(S.t))} <span class="muted small">${S.rows.length}</span></b><button class="s" data-leadd="${S.id}">+ ${esc(t('Добавить позицию'))}</button></div>
+    ${S.rows.map(r=>{const m=r.ns?[]:rowMatches(r),it=m.length===1?m[0]:null;return `<div class="chk-r" style="padding:6px 0"><div style="flex:1;min-width:0"><span dir="auto">${esc(it?heOf(it)||r.he:r.he)}</span> <span class="muted small">· ${esc(it?enOf(it)||r.en:r.en)}</span>${r.ns?` <span class="chip" style="font-size:11px">${esc(t('общая строка'))}</span>`:!m.length?` <span class="chip c-amber" style="font-size:11px">${esc(t('нет на складе'))}</span>`:m.length>1?` <span class="chip c-amber" style="font-size:11px">${esc(t('несколько совпадений'))}</span>`:''}</div>
+      <button class="s" data-ledel="${esc(S.id+'|'+bKey(r))}" title="${esc(t('Убрать из этого списка'))}" style="color:var(--warn)">✕</button></div>`}).join('')}</div>`).join('');
+}
+async function leSave(patch){try{await metaSave(patch);applyListEdits();calcListed();renderListEdit();if(view==='count')renderView()}catch(e){fail('Не удалось',e)}}
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-ledit]'))return openListEdit();
+  if(e.target.closest('#leClose')||e.target.id==='leDlg'){$('leDlg').hidden=true;return}
+  const tb=e.target.closest('[data-lel]');if(tb){leList=tb.dataset.lel;renderListEdit();return}
+  const d=e.target.closest('[data-ledel]');if(d){const [sid,...rest]=d.dataset.ledel.split('|'),key=rest.join('|');
+    const added=(BINDS.__listAdd||[]);const ai=added.findIndex(a=>a.l===leList&&a.s===sid&&bKey(a.r)===key);
+    if(ai>=0){const na=added.slice();na.splice(ai,1);return leSave({__listAdd:na})}
+    return leSave({__listHide:[...new Set([...(BINDS.__listHide||[]),leList+'|'+sid+'|'+key])]})}
+  const a=e.target.closest('[data-leadd]');if(a){leAddTo={l:leList,s:a.dataset.leadd};openPick('','ladd',{});return}
+});
+async function leAddItem(id){const it=items[id];if(!it||!leAddTo)return;
+  const he=heOf(it)||it.name,en=enOf(it)||it.name,r={ru:nm(it),he,en,grp:it.grp||'Прочее',kw:escRx(en||he)};
+  const key=bKey(r);
+  const lh=(BINDS.__listHide||[]).filter(x=>x!==leAddTo.l+'|'+leAddTo.s+'|'+key);
+  const add=(BINDS.__listAdd||[]).filter(x=>!(x.l===leAddTo.l&&x.s===leAddTo.s&&bKey(x.r)===key)).concat([{l:leAddTo.l,s:leAddTo.s,r}]);
+  await leSave({__listAdd:add,__listHide:lh,[key]:id});leAddTo=null;toast(t('Добавлено в список')+': '+nm(it));
+}

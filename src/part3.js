@@ -388,7 +388,7 @@ $('scanRes').onclick=async e=>{
 };
 function openPick(code,mode,opt){
   mode=mode||'bind';const D=$('pickDlg');D.dataset.mode=mode;D.dataset.from=opt&&opt.from||'';D.dataset.sup=opt&&opt.sup||'';
-  $('pickT').textContent=t(mode==='lbind'?'Какая это позиция на складе':mode==='rep'?'Заменить позицию в заказе':mode==='add'?'Добавить позицию в заказ':mode==='recon'?'Куда записать количество':'Привязать штрихкод к позиции');
+  $('pickT').textContent=t(mode==='ladd'?'Какую позицию добавить в список':mode==='lbind'?'Какая это позиция на складе':mode==='rep'?'Заменить позицию в заказе':mode==='add'?'Добавить позицию в заказ':mode==='recon'?'Куда записать количество':'Привязать штрихкод к позиции');
   const from=opt&&opt.from&&items[opt.from];
   $('pickCode').textContent=mode==='bind'?t('Штрихкод')+': '+code:mode==='rep'?t('Вместо')+': '+nm(from)+' · '+fmtN(suggest(from))+' '+PK():(opt&&opt.sup?t('Поставщик')+': '+opt.sup:'');
   $('pickQ').value=mode==='rep'&&from?(String(nm(from)).match(/[\p{L}]{3,}/u)||[''])[0]:'';D.hidden=false;D.dataset.code=code||'';
@@ -397,6 +397,7 @@ function openPick(code,mode,opt){
 }
 $('pickList').onclick=async e=>{const b=e.target.closest('[data-pid]');if(!b)return;const code=$('pickDlg').dataset.code;
   const mode=$('pickDlg').dataset.mode||'bind';
+  if(mode==='ladd'){$('pickDlg').hidden=true;await leAddItem(b.dataset.pid);return}
   if(mode==='lbind'){if(!lbRow)return;try{await bindRow(lbRow,b.dataset.pid);$('pickDlg').hidden=true;toast(t('Связано')+': '+lbRow.he+' → '+nm(items[b.dataset.pid]));lbRow=null;if(view==='check')renderCheck()}catch(err){fail('Не удалось',err)}return}
   if(mode==='recon'){const x=recInfoCache[+$('pickDlg').dataset.rec];if(!x)return;
     try{await recApply({...x,m:[]},b.dataset.pid);$('pickDlg').hidden=true;await loadAll();renderRecon();$('recDlg').hidden=false;toast(t('Записано на склад'))}catch(err){fail('Не удалось',err)}
