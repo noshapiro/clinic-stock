@@ -14,7 +14,7 @@ function renderHome(){
   $('tLow').textContent=low.length;$('tExp').textContent=exp.length;
   $('tOrd').textContent=ord.length?(ordSum?fmtS(ordSum):ord.length):'0';
   $('tOrdS').textContent=ord.length?t('{n} поз. · {m} пост.',{n:ord.length,m:sups}):t('нечего заказывать');
-  if(lastCount){const d=Math.floor((Date.now()-new Date(lastCount))/864e5);$('tCnt').textContent=d<1?t('сегодня'):t('{n} дн.',{n:d});$('tCntS').textContent=t('с последней')}
+  if(lastRound){const day=x=>{const z=new Date(x);z.setHours(0,0,0,0);return z},d=Math.round((day(Date.now())-day(lastRound.done_at))/864e5);$('tCnt').textContent=t('{n} дн.',{n:d});$('tCntS').innerHTML=esc(t('с последней'))+'<br><span class="small">'+esc(t(lastRound.title||''))+' · '+esc(fmtD(String(lastRound.done_at).slice(0,10)))+'</span>'}
   else{$('tCnt').textContent='—';$('tCntS').textContent=t('ещё не было')}
   $('dotHome').hidden=!low.length&&!exp.length;
   const rows=[];
@@ -450,7 +450,7 @@ function renderCount(){
   const present=GROUPS.filter(g=>list.some(it=>(GROUPS.includes(it.grp)?it.grp:'Прочее')===g));
   $('cChips').innerHTML=[['all',t('Все')]].concat(present.map(g=>[g,t(g)])).map(([k,l])=>`<button class="pill" data-cg="${esc(k)}" aria-pressed="${cGroup===k}">${esc(l)}</button>`).join('');
   const rows=cItems();
-  $('cSub').textContent=lastCount?t('Последняя: {d}',{d:fmtD(String(lastCount).slice(0,10))}):t('Пересчитайте, что лежит на полках — остатки исправятся сами');
+  $('cSub').textContent=lastRound?t('Последняя: {d}',{d:fmtD(String(lastRound.done_at).slice(0,10))})+' · '+t(lastRound.title||''):t('Пересчитайте, что лежит на полках — остатки исправятся сами');
   $('cList').innerHTML=rows.map(it=>{
     const f=cFacts[it.id]||{},p=factPcs(it),d=p==null?null:r2(p-it.qty),per=it.per_pack>1,pk=f.pk!=null?f.pk:per;
     return `<div class="crow ${p==null?(f.m==='low'?'mlow':f.m==='ok'?'same':''):d?'diff':'same'}" data-cid="${esc(it.id)}">

@@ -64,7 +64,7 @@ const fail=(m,e)=>toast(t(m)+': '+(e&&e.message||e),{err:true,ms:7000});
 /* ================= DATA ================= */
 const cfg=window.APP_CONFIG||{};
 const sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
-let items={},receipts=[],batches=[],moves=[],suppliers={},lastCount=null,undo=[],me=null,isAdmin=false,channel=null,hasV2=false,view='home';
+let items={},receipts=[],batches=[],moves=[],suppliers={},lastCount=null,lastRound=null,undo=[],me=null,isAdmin=false,channel=null,hasV2=false,view='home';
 const picked=new Set();
 let stockIds=[],sumIds=[],priceIds=[];
 const money=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return v==null||String(v).trim()===''||!isFinite(x)?null:x};
@@ -103,16 +103,18 @@ async function loadAll0(){
   Object.entries(ufix).forEach(([u,ids])=>sb.from('items').update({unit:u}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])delete items[id]._unitFix})}));
   Object.entries(gfix).forEach(([g,ids])=>sb.from('items').update({grp:g}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])delete items[id]._grpFix})}));
   receipts=b.data||[];
-  const [bt,mv,sp,lc]=await Promise.all([
+  const [bt,mv,sp,lc,lr]=await Promise.all([
     sb.from('batches').select('*').gt('qty',0),
     sb.from('movements').select('*').order('id',{ascending:false}).limit(300),
     sb.from('suppliers').select('*'),
-    sb.from('movements').select('at').eq('kind','count').order('id',{ascending:false}).limit(1)
+    sb.from('movements').select('at').eq('kind','count').order('id',{ascending:false}).limit(1),
+    sb.from('count_rounds').select('title,kind,done_at').eq('status','done').order('done_at',{ascending:false}).limit(1)
   ]);
   hasV2=!bt.error;
   batches=hasV2?bt.data||[]:[];moves=hasV2&&!mv.error?mv.data||[]:[];
   suppliers={};if(hasV2&&!sp.error)(sp.data||[]).forEach(s=>suppliers[s.name]=s);
   lastCount=hasV2&&lc.data&&lc.data[0]?lc.data[0].at:null;
+  lastRound=lr&&!lr.error&&lr.data&&lr.data[0]?lr.data[0]:null;
   if(hasV2)normSuppliers();
   $('v2note').hidden=hasV2||!isAdmin;
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';

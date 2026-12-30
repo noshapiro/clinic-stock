@@ -229,6 +229,7 @@ async function finishRound(btn){
     for(const c of ch)await move(c.id,c.delta,'count','',t('Инвентаризация')+': '+t(L.t));
     if(hasV2)for(const it of ord){try{await setField(it.id,{order_qty:suggest(it)})}catch(_){}}
     if(hasV2)await sb.from('movements').insert({kind:'count',item_name:'',note:t(L.t)+' · ✓ '+ok+' · ↓ '+low+(ch.length?' · '+t('{n} расхождений',{n:ch.length}):''),by_email:me,delta:0});
+    lastRound={title:rec.title,kind:rec.kind,done_at:rec.done_at};
     const {data,error}=rnd.draftId?await sb.from('count_rounds').update(rec).eq('id',rnd.draftId).then(r=>({...r,data:{id:rnd.draftId}})):await sb.from('count_rounds').insert(rec).select('id').single();
     if(error)pendSet([...pendGet(),rec]);
     rndDone={...rec,id:data&&data.id};
