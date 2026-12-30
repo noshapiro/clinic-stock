@@ -441,7 +441,15 @@ function renderOrder(){
   const list=orderList();
   const total=list.reduce((s,it)=>s+(it.buy_price||0)*suggest(it),0);
   $('ordTotal').textContent=t('Весь заказ')+': '+(total?fmtS(total):'—');
-  if(!list.length){$('orderBody').innerHTML=`<div class="card empty">${esc(t('Нечего заказывать: всё выше минимума. Минимальный остаток задаётся в карточке позиции.'))}${hasV2?`<div style="margin-top:12px"><button class="p" data-os="add">+ ${esc(t('Добавить позицию'))}</button></div>`:''}</div>`;return}
+  const exp=Object.values(items).filter(isExpected).sort((a,b)=>(a.supplier||'~').localeCompare(b.supplier||'~')||nm(a).localeCompare(nm(b)));
+  Object.values(items).filter(arrived).forEach(it=>{if(it._arrClr)return;it._arrClr=1;setField(it.id,{order_qty:0,ordered_at:null}).catch(()=>{})});
+  const expHtml=exp.length?`<section class="card" id="expCard"><div class="hd"><div><h2>${esc(t('Ожидаемые'))} <span class="muted" style="font-weight:400">${exp.length}</span></h2><div class="muted small">${esc(t('Заказано и ещё не пришло. Когда товар придёт — нажмите «Пришло» или внесите накладную в «Приход».'))}</div></div></div>
+    <div class="scroll"><table class="ord"><thead><tr><th style="width:38%">${esc(t('Позиция'))}</th><th>${esc(t('Поставщик'))}</th><th>${esc(t('Заказано'))}</th><th>${esc(t('Когда'))}</th><th></th></tr></thead><tbody>
+    ${exp.map(it=>`<tr data-eid="${esc(it.id)}"><td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button></td><td class="small">${esc(it.supplier||'—')}</td><td><b>${fmtN(it.order_qty||0)}</b> ${PK()}</td><td class="small">${fmtDs(String(it.ordered_at).slice(0,10))}</td>
+      <td class="n" style="white-space:nowrap"><button class="s" data-oexp="in">✓ ${esc(t('Пришло'))}${it.order_qty>0?' +'+fmtN(it.order_qty):''}</button> <button class="s" data-oexp="back" title="${esc(t('Вернуть в «К заказу»'))}">↩ ${esc(t('Не заказано'))}</button></td></tr>`).join('')}
+    </tbody></table></div></section>`:'';
+  if(!list.length){$('orderBody').innerHTML=expHtml+`<div class="card empty">${esc(t('Нечего заказывать: всё выше минимума. Минимальный остаток задаётся в карточке позиции.'))}${hasV2?`<div style="margin-top:12px"><button class="p" data-os="add">+ ${esc(t('Добавить позицию'))}</button></div>`:''}</div>`;return}
+  const showExp=expHtml;
   const by={};list.forEach(it=>{const k=it.supplier||'';(by[k]=by[k]||[]).push(it)});
   $('orderBody').innerHTML=Object.keys(by).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b)).map(sup=>{
     const rows=by[sup].sort((a,b)=>nm(a).localeCompare(nm(b)));
@@ -451,6 +459,7 @@ function renderOrder(){
       <div class="hd"><div><h2>${esc(sup||t('Без поставщика'))}</h2><div class="muted small">${sup?esc(t('{n} позиций',{n:rows.length})):esc(t('Выберите поставщика в строке или «Указать всем»'))}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${!sup&&hasV2?`<span class="supall"><input list="supList" data-osall placeholder="${esc(t('Поставщик для всех'))}" aria-label="${esc(t('Поставщик для всех'))}"><button class="s" data-os="all">${esc(t('Указать всем'))}</button></span>`:''}
+          ${hasV2&&sup?`<button class="p" data-os="done">✓ ${esc(t('Всё заказано'))}</button>`:''}
           <span class="icobtns">
             ${hasV2?`<button class="ico" data-os="add" title="${esc(t('Добавить позицию'))}" aria-label="${esc(t('Добавить позицию'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`:''}
             <button class="ico" data-os="copy" title="${esc(t('Копировать'))}" aria-label="${esc(t('Копировать'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
@@ -464,11 +473,11 @@ function renderOrder(){
         <td class="c-st"><span class="step"><button data-oq="-1" aria-label="${esc(t('Меньше'))}">−</button><span class="v">${fmtN(suggest(it))}</span><button data-oq="1" aria-label="${esc(t('Больше'))}">+</button></span></td>
         <td class="n c-pr">${it.buy_price!=null?'₪ '+fmtM(it.buy_price):'—'}</td>
         <td class="n c-sum">${it.buy_price!=null?fmtS(it.buy_price*suggest(it)):'—'}</td>
-        <td class="n" style="white-space:nowrap">${hasV2?`<button class="s" data-orep="${esc(it.id)}" title="${esc(t('Заменить на другую позицию'))}" aria-label="${esc(t('Заменить на другую позицию'))}">⇄</button>`:''}<button class="s" data-oq="x" aria-label="${esc(t('Убрать из заказа'))}" title="${esc(t('Убрать из заказа'))}">✕</button></td></tr>`).join('')}
+        <td class="n" style="white-space:nowrap">${hasV2?`<button class="s" data-orep="${esc(it.id)}" title="${esc(t('Заменить на другую позицию'))}" aria-label="${esc(t('Заменить на другую позицию'))}">⇄</button>`:''}${hasV2?`<button class="s" data-oq="done" title="${esc(t('Отметить заказанным — перейдёт в «Ожидаемые»'))}">✓ ${esc(t('Заказано'))}</button> `:''}<button class="s" data-oq="x" aria-label="${esc(t('Убрать из заказа'))}" title="${esc(t('Убрать из заказа'))}">✕</button></td></tr>`).join('')}
       </tbody><tfoot><tr><td>${esc(t('Итого'))} · ${rows.length}</td><td></td><td></td><td></td><td class="n">${sum?fmtS(sum):'—'}</td><td></td></tr></tfoot></table></div>
       <p class="muted small" style="margin:12px 18px 6px">${esc(t('Сообщение поставщику'))}</p>
       <div class="msg" dir="${msgLang==='he'?'rtl':'ltr'}">${esc(msgText(sup,rows))}</div>
-    </section>`}).join('');
+    </section>`}).join('')+showExp;
 }
 /* выбор поставщика списком: все известные поставщики, «без поставщика» и «новый…» */
 function supNames(){return [...new Set([...Object.keys(suppliers),...Object.values(items).map(i=>i.supplier).filter(Boolean)].map(canonSup))].sort((a,b)=>a.localeCompare(b))}
@@ -509,12 +518,22 @@ $('orderBody').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   const tr=b.closest('tr'),card=b.closest('[data-sup]');
   if(b.dataset.orep){openPick('','rep',{from:b.dataset.orep});return}
+  if(b.dataset.oexp){const it=items[b.closest('[data-eid]').dataset.eid];if(!it)return;b.disabled=true;
+    try{
+      if(b.dataset.oexp==='in'){const add=r2((it.order_qty||0)*((+it.per_pack||1)>1?+it.per_pack:(bagW(it)||1)));
+        if(add)await move(it.id,add,'adjust',t('Получено по заказу'),'');
+        await setField(it.id,{ordered_at:null,order_qty:0});
+        toast(t('Пришло')+': '+nm(it)+(add?' · '+qtyTxt(items[it.id],false):''),{acts:add?[{label:t('Отменить'),fn:async()=>{await move(it.id,-add,'adjust',t('Отмена'),'');await setField(it.id,{ordered_at:ordStamp(),order_qty:it.order_qty||0});renderOrder()}}]:[]});
+      }else{await setField(it.id,{ordered_at:null});toast(t('Возвращено в «К заказу»')+': '+nm(it))}
+    }catch(err){fail('Не удалось',err);b.disabled=false;return}
+    renderOrder();buildNav();return}
   if(b.dataset.os==='add'){openPick('','add',{sup:card?card.dataset.sup:''});return}
   if(b.dataset.os==='all'){const v=card.querySelector('[data-osall]').value.trim();if(!v){card.querySelector('[data-osall]').focus();return}
     setSupplier([...card.querySelectorAll('tr[data-oid]')].map(r=>r.dataset.oid),v);return}
   if(b.dataset.oq){
     const it=items[tr.dataset.oid];
     if(!hasV2){toast(t('Нужно обновить базу.'),{err:true});return}
+    if(b.dataset.oq==='done'){await markOrdered([it]);toast(t('Заказано')+': '+nm(it)+' → '+t('Ожидаемые'),{acts:[{label:t('Отменить'),fn:async()=>{await setField(it.id,{ordered_at:null});renderOrder();buildNav()}}]});return}
     if(b.dataset.oq==='x'){try{await setField(it.id,{order_qty:0});const u=pushUndo(t('убрано из заказа'),{prev:{...it}});renderOrder();buildNav();toast(t('Убрано из заказа')+': '+nm(it),{acts:[{label:t('Отменить'),fn:()=>doUndo(u)}]})}catch(err){fail('Не удалось',err)}return}
     it.order_qty=Math.max(1,suggest(it)+ +b.dataset.oq);renderOrder();
     clearTimeout(ordT[it.id]);ordT[it.id]=setTimeout(()=>setField(it.id,{order_qty:it.order_qty}).catch(err=>fail('Не удалось',err)),600);
@@ -523,13 +542,13 @@ $('orderBody').onclick=async e=>{
   if(!card)return;
   const sup=card.dataset.sup,rows=orderList().filter(it=>(it.supplier||'')===sup),txt=msgText(sup,rows),s=suppliers[sup]||{};
   if(b.dataset.os==='set'){openSup(sup);return}
-  if(b.dataset.os==='copy'){try{await navigator.clipboard.writeText(txt);toast(t('Скопировано'))}catch(_){toast(t('Не удалось скопировать'),{err:true})}await markOrdered(rows);return}
-  if(b.dataset.os==='dl'){try{await orderXlsx(sup,rows)}catch(err){fail('Не удалось',err);return}await markOrdered(rows);return}
-  if(b.dataset.os==='print'){orderPrint(sup,rows);await markOrdered(rows);return}
+  if(b.dataset.os==='copy'){try{await navigator.clipboard.writeText(txt);toast(t('Скопировано'))}catch(_){toast(t('Не удалось скопировать'),{err:true})}return}
+  if(b.dataset.os==='dl'){try{await orderXlsx(sup,rows)}catch(err){fail('Не удалось',err);return}return}
+  if(b.dataset.os==='print'){orderPrint(sup,rows);return}
+  if(b.dataset.os==='done'){if(!rows.length)return;await markOrdered(rows);toast(t('Заказано: {n}',{n:rows.length})+' → '+t('Ожидаемые'),{acts:[{label:t('Отменить'),fn:async()=>{for(const it of rows)await setField(it.id,{ordered_at:null});renderOrder();buildNav()}}]});return}
   if(b.dataset.os==='send'){
     if(s.channel==='email'){location.href='mailto:'+encodeURIComponent(s.contact||'')+'?subject='+encodeURIComponent(msgLang==='he'?'הזמנה':'Заказ')+'&body='+encodeURIComponent(txt)}
     else{const ph=String(s.contact||'').replace(/\D/g,'').replace(/^0/,'972');window.open('https://wa.me/'+(ph||'')+'?text='+encodeURIComponent(txt),'_blank')}
-    await markOrdered(rows);
   }
 };
 function orderRows(rows){return rows.map((it,i)=>({n:i+1,he:heOf(it)||it.name,en:enOf(it),q:suggest(it),pr:it.buy_price,sum:it.buy_price!=null?it.buy_price*suggest(it):null}))}
@@ -559,9 +578,9 @@ function orderPrint(sup,rows){
 }
 async function markOrdered(rows){
   if(!hasV2)return;
-  const now=new Date().toISOString();
-  for(const it of rows){try{await setField(it.id,{ordered_at:now,order_qty:suggest(it)});it.ordered_at=now}catch(_){}}
-  renderOrder();
+  const now=ordStamp();
+  for(const it of rows){try{await setField(it.id,{ordered_at:now,order_qty:suggest(it)});it.ordered_at=now}catch(e){fail('Не удалось',e)}}
+  renderOrder();buildNav();
 }
 function openSup(name){
   const s=suppliers[name]||{channel:'whatsapp',contact:''};

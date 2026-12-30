@@ -221,7 +221,13 @@ function qtyTxt(it,html=true){
   if(it.per_pack>1)return (html?`<b>${fmtN(packsOf(it))} ${PK()}</b>`:`${fmtN(packsOf(it))} ${PK()}`)+` · ${fmtN(it.qty)} ${html?unitIc(it.unit):u}`;
   return html?`<b>${fmtN(it.qty)} ${unitIc(it.unit)}</b>`:`${fmtN(it.qty)} ${u}`;
 }
-const inOrder=it=>it.order_qty>0||(it.order_qty!==0&&inStock(it)&&isLow(it));
+/* «Заказано»: отмечено кнопкой после этого обновления (раньше отметка ставилась автоматически при копировании) */
+/* метка ставится с миллисекундами .777 — так отличаем её от старых автоматических отметок */
+const ordStamp=()=>{const d=new Date();d.setUTCMilliseconds(777);return d.toISOString()};
+const isOrd=it=>!!it.ordered_at&&/\.777/.test(String(it.ordered_at));
+const arrived=it=>isOrd(it)&&!!it.last_in&&String(it.last_in).slice(0,10)>String(it.ordered_at).slice(0,10);
+const isExpected=it=>isOrd(it)&&!arrived(it);
+const inOrder=it=>!isOrd(it)&&(it.order_qty>0||(it.order_qty!==0&&inStock(it)&&isLow(it)));
 const suggest=it=>it.order_qty>0?it.order_qty:Math.max(1,Math.ceil(it.min_packs*2-packsOf(it)));
 function orderList(){return Object.values(items).filter(inOrder)}
 function expiringBatches(){

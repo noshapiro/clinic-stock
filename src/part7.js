@@ -56,23 +56,32 @@ function checkIssues(){
   return S;
 }
 const CHECK_SECS=[['dup','Дубли'],['lists','Списки инвентаризации'],['names','Названия'],['grp','Категории'],['units','Единицы'],['qty','Остатки и партии'],['price','Мехирон'],['sup','Поставщики']];
-let checkOpen={},checkData=null;
+let checkOpen={},checkData=null,chkShowIgn=false;
+/* «Всё верно»: отклонённые подсказки больше не показываем (хранятся в этом браузере) */
+const chkKey=(k,x)=>k+'|'+x.its.map(it=>it.id).sort().join(',')+'|'+x.txt;
+let chkIgn=(()=>{try{return new Set(JSON.parse(localStorage.getItem('chkIgnore')||'[]'))}catch(_){return new Set()}})();
+const chkSaveIgn=()=>{try{localStorage.setItem('chkIgnore',JSON.stringify([...chkIgn]))}catch(_){}};
 function renderCheck(){
   if(typeof renderFixes==='function')renderFixes();
-  const S=checkData=checkIssues();
+  const S=checkData=checkIssues();let nIgn=0;
+  CHECK_SECS.forEach(([k])=>{S[k]=S[k].filter(x=>{const ig=chkIgn.has(chkKey(k,x));if(ig)nIgn++;return chkShowIgn?true:!ig})});
   const total=CHECK_SECS.reduce((a,[k])=>a+S[k].length,0);
   $('chkSum').innerHTML=total?CHECK_SECS.filter(([k])=>S[k].length).map(([k,l])=>`<button class="pill" data-chj="${k}">${esc(t(l))} · ${S[k].length}</button>`).join(''):`<span class="chip c-ok">${esc(t('Всё сходится'))}</span>`;
+  if(nIgn)$('chkSum').innerHTML+=` <button class="astext small" data-chign>${esc(t(chkShowIgn?'Скрыть отклонённые ({n})':'Показать отклонённые ({n})',{n:nIgn}))}</button>`;
   $('chkBody').innerHTML=CHECK_SECS.filter(([k])=>S[k].length).map(([k,l])=>{
     const list=S[k],fixable=list.filter(x=>x.fix&&x.fix.f).length,open=checkOpen[k];
     return `<div class="card chksec" id="chk-${k}"><div class="chk-h"><b>${esc(t(l))}</b><span class="muted small">${list.length}</span>
-      ${fixable>1&&k!=='lists'&&k!=='dup'?`<button class="s" data-chall="${k}">${esc(t('Исправить все ({n})',{n:fixable}))}</button>`:''}</div>
+      ${fixable>1&&k!=='lists'&&k!=='dup'&&!chkShowIgn?`<button class="s" data-chall="${k}">${esc(t('Исправить все ({n})',{n:fixable}))}</button>`:''}</div>
       ${list.slice(0,open?999:8).map((x,i)=>`<div class="chk-r">
         <div style="min-width:0;flex:1 1 280px">${x.its.map(it=>`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(heOf(it)||it.name)}</span>${enOf(it)?` <span class="muted">· ${esc(enOf(it))}</span>`:''}</button>`).join('<br>')||''}
           <div class="small ${x.fix?'amb':'muted'}">${esc(x.txt)}</div></div>
-        ${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}</div>`).join('')}
+        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${chkIgn.has(chkKey(k,x))?`<span class="chip">${esc(t('отклонено'))}</span><button class="s" data-chun="${k}:${i}">${esc(t('Вернуть'))}</button>`:`${x.fix?`<button class="s" data-chf="${k}:${i}">${esc(x.fix.l)}</button>`:''}<button class="s" data-chok="${k}:${i}" title="${esc(t('Здесь всё правильно — убрать подсказку'))}">✓ ${esc(t('Всё верно'))}</button>`}</span></div>`).join('')}
       ${list.length>8?`<button class="astext" data-chmore="${k}">${esc(t(open?'Свернуть':'Показать все ({n})',{n:list.length}))}</button>`:''}</div>`}).join('');
 }
 $('chkBody').addEventListener('click',async e=>{
+  const ok=e.target.closest('[data-chok],[data-chun]');if(ok){const [k,i]=(ok.dataset.chok||ok.dataset.chun).split(':'),key=chkKey(k,checkData[k][+i]);
+    if(ok.dataset.chok){chkIgn.add(key);chkSaveIgn();renderCheck();toast(t('Подсказка убрана'),{acts:[{label:t('Отменить'),fn:()=>{chkIgn.delete(key);chkSaveIgn();renderCheck()}}]})}
+    else{chkIgn.delete(key);chkSaveIgn();renderCheck()}return}
   const m=e.target.closest('[data-chmore]');if(m){checkOpen[m.dataset.chmore]=!checkOpen[m.dataset.chmore];renderCheck();return}
   const f=e.target.closest('[data-chf]'),a=e.target.closest('[data-chall]');
   if(!f&&!a)return;
@@ -84,4 +93,4 @@ $('chkBody').addEventListener('click',async e=>{
   }catch(err){fail('Не удалось',err);btn.disabled=false}
   if(view==='check')renderCheck();
 });
-$('chkSum').addEventListener('click',e=>{const b=e.target.closest('[data-chj]');if(b){const el=$('chk-'+b.dataset.chj);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}});
+$('chkSum').addEventListener('click',e=>{if(e.target.closest('[data-chign]')){chkShowIgn=!chkShowIgn;renderCheck();return}const b=e.target.closest('[data-chj]');if(b){const el=$('chk-'+b.dataset.chj);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}});
