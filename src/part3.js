@@ -117,7 +117,7 @@ function closeDrawer(){$('drawerWrap').hidden=true;drawerId=null}
 $('drawerWrap').onclick=e=>{if(e.target.id==='drawerWrap')closeDrawer()};
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
   if(!$('scanW').hidden){closeScan();return}
-  for(const id of ['pickDlg','reasonDlg','supDlg','mergeDlg','dupDlg','dlg','moreW'])if(!$(id).hidden){$(id).hidden=true;return}
+  for(const id of ['recDlg','pickDlg','reasonDlg','supDlg','mergeDlg','dupDlg','dlg','moreW'])if(!$(id).hidden){$(id).hidden=true;return}
   if(!$('drawerWrap').hidden)closeDrawer()});
 function renderDrawer(){
   const it=items[drawerId];if(!it){closeDrawer();return}
@@ -331,7 +331,7 @@ $('scanRes').onclick=async e=>{
 };
 function openPick(code,mode,opt){
   mode=mode||'bind';const D=$('pickDlg');D.dataset.mode=mode;D.dataset.from=opt&&opt.from||'';D.dataset.sup=opt&&opt.sup||'';
-  $('pickT').textContent=t(mode==='rep'?'Заменить позицию в заказе':mode==='add'?'Добавить позицию в заказ':'Привязать штрихкод к позиции');
+  $('pickT').textContent=t(mode==='rep'?'Заменить позицию в заказе':mode==='add'?'Добавить позицию в заказ':mode==='recon'?'Куда записать количество':'Привязать штрихкод к позиции');
   const from=opt&&opt.from&&items[opt.from];
   $('pickCode').textContent=mode==='bind'?t('Штрихкод')+': '+code:mode==='rep'?t('Вместо')+': '+nm(from)+' · '+fmtN(suggest(from))+' '+PK():(opt&&opt.sup?t('Поставщик')+': '+opt.sup:'');
   $('pickQ').value=mode==='rep'&&from?(String(nm(from)).match(/[\p{L}]{3,}/u)||[''])[0]:'';D.hidden=false;D.dataset.code=code||'';
@@ -340,6 +340,9 @@ function openPick(code,mode,opt){
 }
 $('pickList').onclick=async e=>{const b=e.target.closest('[data-pid]');if(!b)return;const code=$('pickDlg').dataset.code;
   const mode=$('pickDlg').dataset.mode||'bind';
+  if(mode==='recon'){const x=recInfoCache[+$('pickDlg').dataset.rec];if(!x)return;
+    try{await recApply({...x,m:[]},b.dataset.pid);$('pickDlg').hidden=true;await loadAll();renderRecon();$('recDlg').hidden=false;toast(t('Записано на склад'))}catch(err){fail('Не удалось',err)}
+    return}
   if(mode!=='bind'){
     const to=items[b.dataset.pid],from=items[$('pickDlg').dataset.from],sup=$('pickDlg').dataset.sup;if(!to)return;
     const prevTo={order_qty:to.order_qty,supplier:to.supplier||''},prevFrom=from?{order_qty:from.order_qty}:null;

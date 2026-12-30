@@ -101,6 +101,13 @@ body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
   <div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
 </div></div>
 
+<div class="dlgw" id="recDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="recT" style="max-width:860px;width:100%">
+  <h3 id="recT" data-i>Сверка обхода со складом</h3>
+  <p class="muted" id="recSum"></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="p" id="recAuto"></button><button class="pill" id="recAllT" aria-pressed="false" data-i>Показать все</button></div>
+  <div id="recList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
+  <div class="acts"><button id="recClose" data-i>Закрыть</button></div>
+</div></div>
 <div class="dlgw" id="pickDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pickT">
   <h3 id="pickT" data-i>Привязать штрихкод к позиции</h3>
   <p class="muted" id="pickCode"></p>

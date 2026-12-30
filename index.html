@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=31">
+<link rel="stylesheet" href="app.css?v=32">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -299,6 +299,13 @@
 <div class="reasons" id="reasonList"></div>
 <div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
 </div></div>
+<div class="dlgw" id="recDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="recT" style="max-width:860px;width:100%">
+<h3 id="recT" data-i>Сверка обхода со складом</h3>
+<p class="muted" id="recSum"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="p" id="recAuto"></button><button class="pill" id="recAllT" aria-pressed="false" data-i>Показать все</button></div>
+<div id="recList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
+<div class="acts"><button id="recClose" data-i>Закрыть</button></div>
+</div></div>
 <div class="dlgw" id="pickDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pickT">
 <h3 id="pickT" data-i>Привязать штрихкод к позиции</h3>
 <p class="muted" id="pickCode"></p>
@@ -321,12 +328,12 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=31"></script>
-<script src="app-core.js?v=31"></script>
-<script src="app-views.js?v=31"></script>
-<script src="app-more.js?v=31"></script>
-<script src="app-lists.js?v=31"></script>
-<script src="app-rounds.js?v=31"></script>
-<script src="app-start.js?v=31"></script>
+<script src="i18n-he.js?v=32"></script>
+<script src="app-core.js?v=32"></script>
+<script src="app-views.js?v=32"></script>
+<script src="app-more.js?v=32"></script>
+<script src="app-lists.js?v=32"></script>
+<script src="app-rounds.js?v=32"></script>
+<script src="app-start.js?v=32"></script>
 </body>
 </html>

@@ -6,10 +6,16 @@ function rowRx(kw){
   return rxCache[kw]=kw.split(' & ').map(p=>{const neg=p[0]==='!';const src=(neg?p.slice(1):p).replace(/@([\d.,\[\]]+)/g,(_,n)=>RX_NUM(n));return {neg,re:new RegExp(src,'i')}});
 }
 const itemText=it=>norm([it.name,it.name_he,it.name_en].join(' | '));
+/* позиция, которую приложение само добавило из списка обхода (кнопка «добавить недостающие») */
+const LIST_KEYS=new Set();ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>LIST_KEYS.add(r.he+'|'+r.en))));
+const fromList=it=>it.name===it.name_he&&LIST_KEYS.has((it.name_he||'')+'|'+(it.name_en||''));
 function rowMatches(r){
   const rx=rowRx(r.kw);
-  return Object.values(items).filter(it=>{const s=itemText(it);return rx.every(p=>p.re.test(s)!==p.neg)});
+  const m=Object.values(items).filter(it=>{const s=itemText(it);return rx.every(p=>p.re.test(s)!==p.neg)});
+  if(m.length>1){const orig=m.filter(it=>!fromList(it));if(orig.length===1)return [orig[0],...m.filter(it=>it!==orig[0])]}
+  return m;
 }
+const mainOf=m=>m.length===1||(m.length>1&&!fromList(m[0])&&m.slice(1).every(fromList))?m[0]:null;
 let LISTED=new Set(),rndMatch={};
 function calcListed(){
   LISTED=new Set();rndMatch={};
@@ -75,7 +81,7 @@ function renderRndBox(){
     ${miss.length?`<div class="rb-miss"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px">${esc(t('В списках {n} позиций, которых нет на складе',{n:miss.length}))}</span><button class="s" data-rmiss>${esc(t(rndMissOpen?'Скрыть':'Посмотреть и добавить'))}</button></div>
       ${rndMissOpen?`<div class="rb-ml">${miss.map(r=>`<label><input type="checkbox" checked data-mi="${esc(r.en)}"> <span dir="auto">${esc(r.he)}</span> <span class="muted">· ${esc(r.en)} · ${esc(t(r.grp))}</span></label>`).join('')}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="p" data-raddm>${esc(t('Добавить в склад с остатком 0'))}</button></div>`:''}</div>`:''}
-    ${hist.length?`<details class="rb-hist"><summary>${esc(t('История обходов'))} (${hist.length})</summary>${hist.map(h=>`<div class="rb-hr"><span style="flex:1 1 200px"><b>${esc(t(h.title||''))}</b> · ${esc(fmtD(String(h.done_at).slice(0,10)))} ${esc(String(h.done_at).slice(11,16))}<span class="muted small"> · ${esc(h.by_email||'')} · ✓ ${h.stats?.ok||0} · ↓ ${h.stats?.low||0}</span></span><button class="s" data-rpr="${esc(h.id)}">${esc(t('PDF / печать'))}</button></div>`).join('')}</details>`:''}
+    ${hist.length?`<details class="rb-hist"><summary>${esc(t('История обходов'))} (${hist.length})</summary>${hist.map(h=>`<div class="rb-hr"><span style="flex:1 1 200px"><b>${esc(t(h.title||''))}</b> · ${esc(fmtD(String(h.done_at).slice(0,10)))} ${esc(String(h.done_at).slice(11,16))}<span class="muted small"> · ${esc(h.by_email||'')} · ✓ ${h.stats?.ok||0} · ↓ ${h.stats?.low||0}</span></span><button class="s" data-rrec="${esc(h.id)}">${esc(t('Сверить со складом'))}</button><button class="s" data-rpr="${esc(h.id)}">${esc(t('PDF / печать'))}</button></div>`).join('')}</details>`:''}
     ${rndHistErr&&isAdmin?`<div class="muted small" style="padding:0 16px 14px">${esc(t('Чтобы обходы сохранялись с датой, нужно один раз обновить базу (SQL в репозитории: db/update-v3.sql).'))}</div>`:''}
   </div>`;
 }
@@ -86,6 +92,7 @@ $('rndBox').onclick=async e=>{
   if(rs){const d=rndDrafts.find(x=>x.id===rs.dataset.rres);if(!d)return;rnd={kind:d.kind,started:d.started_at||d.done_at,marks:d.marks||{},draftId:d.id};saveRnd();renderCount();window.scrollTo(0,0);return}
   if(e.target.closest('[data-rmiss]')){rndMissOpen=!rndMissOpen;renderRndBox();return}
   const p=e.target.closest('[data-rpr]');if(p){printRound(p.dataset.rpr);return}
+  const rc=e.target.closest('[data-rrec]');if(rc){openRecon(rc.dataset.rrec);return}
   if(e.target.closest('[data-raddm]')){
     const pick=[...$('rndBox').querySelectorAll('[data-mi]:checked')].map(x=>x.dataset.mi);
     const rows=missingRows().filter(r=>pick.includes(r.en));if(!rows.length)return;
@@ -101,13 +108,13 @@ $('rndBox').onclick=async e=>{
 /* единица счёта в строке обхода: упаковки (pk) или штуки (ампулы, таблетки…) */
 function rowInfo(L,S,r,f){
   f=f||{};const m=rndMatch[rKey(L,S,r)]||[];
-  const one=m.length===1&&!r.ns?m[0]:null;
+  const one=!r.ns?mainOf(m):null;
   const piece=one?uL(one.unit):t('шт');
   const pk=f.pk!=null?!!f.pk:!!(one&&one.per_pack>1);
   const unit=pk?PK():piece;
   const base={one,pk,unit,alt:pk?piece:PK()};
   if(!m.length)return {...base,txt:t(r.ns?'общая строка':'нет на складе'),cls:r.ns?'muted':'amb'};
-  if(one)return {...base,txt:t('в системе')+' '+qtyTxt(one,false),cls:'muted'};
+  if(one)return {...base,txt:t('в системе')+' '+qtyTxt(one,false)+(m.length>1?' · '+t('есть дубль'):''),cls:'muted'};
   return {...base,txt:t('в системе: {n} поз.',{n:m.length})+' · '+m.slice(0,3).map(nm).join(', ')+(m.length>3?'…':''),cls:'muted'};
 }
 /* сколько штук на складе получится из введённого: null — нельзя пересчитать однозначно */
@@ -210,3 +217,63 @@ async function printRound(id,rec){
   <script>setTimeout(()=>print(),400)<\/script></body></html>`);
   w.document.close();
 }
+
+/* ================= СВЕРКА ЗАВЕРШЁННОГО ОБХОДА СО СКЛАДОМ ================= */
+let recRec=null,recAll=false;
+const rowDef=r=>{for(const L of ROUNDS)for(const S of L.secs)for(const x of S.rows)if(x.en===r.en&&x.he===r.he)return x;return null};
+const isPkU=u=>['уп.','уп','אר׳',"אר'"].includes(String(u||'').trim());
+function recTarget(it,r){return it.per_pack>1&&isPkU(r.u)?r.v*it.per_pack:r.v}
+function recInfo(r){
+  const def=rowDef(r);const m=def&&!def.ns?rowMatches(def):[];
+  const main=mainOf(m);
+  const ok=main&&m.length===1&&r2(recTarget(main,r)-main.qty)===0;
+  return {def,m,main,ok};
+}
+async function openRecon(id){
+  const {data,error}=await sb.from('count_rounds').select('*').eq('id',id).single();
+  if(error){fail('Не удалось',error);return}
+  recRec=data;recAll=false;renderRecon();$('recDlg').hidden=false;
+}
+function renderRecon(){
+  const rows=(recRec.rows||[]).filter(r=>r.v!=null);
+  const info=rows.map(r=>({r,...recInfo(r)}));
+  const bad=info.filter(x=>!x.ok),auto=bad.filter(x=>x.main);
+  $('recSum').innerHTML=esc(t('{a} позиций с количеством · {b} совпадают со складом · {c} нужно поправить',{a:rows.length,b:rows.length-bad.length,c:bad.length}));
+  $('recAuto').hidden=!auto.length;$('recAuto').textContent=t('Исправить автоматически ({n})',{n:auto.length});
+  $('recAllT').setAttribute('aria-pressed',recAll);
+  const list=recAll?info:bad;
+  $('recList').innerHTML=list.length?list.map((x,i)=>{
+    const r=x.r,k=info.indexOf(x),cands=x.m.length?x.m:[];
+    return `<div class="recrow ${x.ok?'ok':''}" data-ri="${k}">
+      <div class="rr-h"><div style="min-width:0"><b dir="auto">${esc(r.he)}</b> <span class="muted">· ${esc(r.en)}</span></div><span class="chip ${x.ok?'c-ok':'c-amber'}">${esc(t('в обходе'))}: ${esc(fmtN(r.v)+' '+(r.u||''))}</span></div>
+      ${x.ok?`<div class="small muted">✓ ${esc(t('на складе совпадает'))}</div>`:
+      cands.length?`<div class="rr-c">${cands.map((it,j)=>`<label class="chk small"><input type="radio" name="rk${k}" value="${esc(it.id)}"${(x.main?it===x.main:j===0)?' checked':''}> <span dir="auto">${esc(heOf(it)||it.name)}</span> <span class="muted">· ${esc(enOf(it)||'')} · ${esc(t('сейчас'))} ${esc(qtyTxt(it,false))}${fromList(it)?' · '+esc(t('добавлена из списка')):''}</span></label>`).join('')}</div>
+        <div class="acts" style="margin-top:6px"><button class="p" data-rap="${k}">${esc(cands.length>1&&isAdmin?t('Объединить и записать'):t('Записать на склад'))}</button>${cands.length>1&&!isAdmin?`<span class="small muted">${esc(t('объединить дубли может администратор'))}</span>`:''}</div>`
+      :`<div class="small amb">${esc(t('Нет такой позиции на складе'))} — <button class="astext" data-rpk="${k}">${esc(t('выбрать позицию'))}</button></div>`}
+    </div>`}).join(''):`<div class="empty">${esc(t('Всё совпадает со складом'))}</div>`;
+  recInfoCache=info;
+}
+let recInfoCache=[];
+async function recApply(x,keepId){
+  const r=x.r;let keep=items[keepId];if(!keep)return;
+  if(isAdmin){for(const it of x.m){if(it.id!==keepId&&items[it.id]){await mergePair(keepId,it.id);}}keep=items[keepId]}
+  const want=recTarget(keep,r),d=r2(want-keep.qty);
+  if(d)await move(keepId,d,'count','',t('Сверка обхода')+': '+t(recRec.title||''));
+}
+$('recList').addEventListener('click',async e=>{
+  const ap=e.target.closest('[data-rap]'),pk=e.target.closest('[data-rpk]');
+  if(pk){const x=recInfoCache[+pk.dataset.rpk];$('recDlg').hidden=true;openPick('','recon',{});$('pickDlg').dataset.rec=String(+pk.dataset.rpk);$('pickCode').textContent=t('Записать')+': '+x.r.he+' — '+fmtN(x.r.v)+' '+(x.r.u||'');return}
+  if(!ap)return;const k=+ap.dataset.rap,x=recInfoCache[k];
+  const sel=($('recList').querySelector(`input[name=rk${k}]:checked`)||{}).value;if(!sel)return;
+  ap.disabled=true;
+  try{await recApply(x,sel);await loadAll();renderRecon();toast(t('Записано на склад'))}catch(err){fail('Не удалось',err);ap.disabled=false}
+});
+$('recAuto').onclick=async()=>{
+  const auto=recInfoCache.filter(x=>!x.ok&&x.main);if(!auto.length)return;
+  if(!confirm(t('Записать количества из обхода на склад для {n} позиций?',{n:auto.length})))return;
+  $('recAuto').disabled=true;let n=0;
+  try{for(const x of auto){await recApply(x,x.main.id);n++}}catch(err){fail('Не удалось',err)}
+  $('recAuto').disabled=false;await loadAll();renderRecon();toast(t('Исправлено: {n}',{n}));
+};
+$('recAllT').onclick=()=>{recAll=!recAll;renderRecon()};
+$('recClose').onclick=()=>{$('recDlg').hidden=true};
