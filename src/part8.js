@@ -252,7 +252,7 @@ function siBuild(){const by=new Map();
   SI_MM.L.forEach(L=>{const k=L[1];if(!by.has(k))by.set(k,{code:k,en:L[2],he:L[3],grp:L[7],q:0,b:0,p:L[6],notes:[],L});const r=by.get(k);r.q+=L[4];r.b+=L[5];r.p=L[6];if(!r.notes.includes(L[0]))r.notes.push(L[0])});
   siRows=[...by.values()];siRows.forEach(r=>{if(!(r.code in siPick))siPick[r.code]=siMatch(r.L)})}
 function siLabel(it){return (heOf(it)||it.name||'')+(enOf(it)?' · '+enOf(it):'')}
-function openSI(){siBuild();siOn={};siRows.forEach(r=>{const it=items[siPick[r.code]];siOn[r.code]=!it||it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005||!it.supplier});
+function openSI(){siBuild();siOn={};siRows.forEach(r=>{const it=items[siPick[r.code]];siOn[r.code]=!it||it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005||canonSup(it.supplier||'')!==MM_SUP||!(+it.qty>0)});
   $('siDL').innerHTML=Object.values(items).filter(it=>!isTier(it)).map(it=>`<option value="${esc(siLabel(it))}">`).join('');renderSI();$('siDlg').hidden=false}
 function renderSI(){
   const notes=[...new Set(SI_MM.L.map(L=>L[0]))];
@@ -262,7 +262,7 @@ function renderSI(){
     <td><b dir="auto">${esc(r.he)}</b><div class="muted small" dir="ltr">${esc(r.en)}</div><div class="muted small ltr">${esc(r.code)} · ${r.notes.map(esc).join(', ')}</div></td>
     <td class="n">${esc(t('заказано'))}: ${fmtN(r.q)}${r.b?`<div class="muted small">+${fmtN(r.b)} ${esc(t('бонус'))}</div>`:''}</td>
     <td class="n"><b>₪ ${fmtP(r.p)}</b><div class="muted small">${esc(t('за уп.'))}</div></td>
-    <td><input list="siDL" data-sipick="${esc(r.code)}" value="${it?esc(siLabel(it)):''}" placeholder="${esc(t('новая позиция — будет добавлена'))}" style="width:100%;min-width:280px" dir="auto">${it?`<div class="muted small">${esc(t('закупка сейчас'))}: ${cur==null?'—':fmtP(cur)}${diff?` → <b>${fmtP(r.p)}</b>`:' ✓'}${!it.supplier?' · '+esc(t('без поставщика')):''}</div>`:`<div class="small" style="color:var(--acc);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${esc(t('Нет на складе — добавится, остаток:'))} <input data-siqty="${esc(r.code)}" inputmode="decimal" value="${siQty[r.code]??(r.q+r.b)}" style="width:70px;min-height:32px;padding:4px 8px"> ${esc(t('уп.'))} · ${esc(t(r.grp))}</div>`}</td></tr>`}).join('');
+    <td><input list="siDL" data-sipick="${esc(r.code)}" value="${it?esc(siLabel(it)):''}" placeholder="${esc(t('новая позиция — будет добавлена'))}" style="width:100%;min-width:280px" dir="auto">${it?`<div class="muted small">${esc(t('закупка сейчас'))}: ${cur==null?'—':fmtP(cur)}${diff?` → <b>${fmtP(r.p)}</b>`:' ✓'} · ${esc(t('поставщик'))}: ${canonSup(it.supplier||'')===MM_SUP?'Medi-Market ✓':`${it.supplier?esc(canonSup(it.supplier)):esc(t('не указан'))} → <b>Medi-Market</b>`}</div>${+it.qty>0?`<div class="muted small">${esc(t('остаток на складе'))}: ${fmtN(packsOf(it))} ${esc(t('уп.'))} — ${esc(t('не меняется'))}</div>`:`<div class="small" style="color:var(--acc);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${esc(t('Остаток не указан — поставить:'))} <input data-siqty="${esc(r.code)}" inputmode="decimal" value="${siQty[r.code]??(r.q+r.b)}" style="width:70px;min-height:32px;padding:4px 8px"> ${esc(t('уп.'))}</div>`}`:`<div class="small" style="color:var(--acc);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">${esc(t('Нет на складе — добавится, остаток:'))} <input data-siqty="${esc(r.code)}" inputmode="decimal" value="${siQty[r.code]??(r.q+r.b)}" style="width:70px;min-height:32px;padding:4px 8px"> ${esc(t('уп.'))} · ${esc(t(r.grp))}</div>`}</td></tr>`}).join('');
   const n=siRows.filter(r=>siOn[r.code]).length;$('siApply').textContent=n?t('Применить ({n})',{n}):t('Применить');$('siApply').disabled=!n;
 }
 document.addEventListener('change',e=>{
@@ -278,7 +278,7 @@ document.addEventListener('click',async e=>{
     $('siDlg').hidden=true;go('intake');queue=[];queueAt=0;openReview({supplier:MM_SUP,number:sh,lines:ls});
     toast(t('Проверьте строки и количество. Если остатки уже посчитаны инвентаризацией после этой поставки — не проводите, иначе количество задвоится.'),{ms:9000});return}
   if(!e.target.closest('#siApply'))return;
-  const b=$('siApply');b.disabled=true;let up=0,add=0,err=0;
+  const b=$('siApply');b.disabled=true;let up=0,add=0,err=0,qset=0;
   /* новые позиции с количеством — одним приходом по счёту (видно в «Приходе», с ценой) */
   const recL=siRows.filter(r=>siOn[r.code]&&!items[siPick[r.code]]&&(siQty[r.code]??(r.q+r.b))>0).map(r=>({name:r.he,name_he:r.he,name_en:r.en,packs:siQty[r.code]??(r.q+r.b),per_pack:1,unit:'',price:r.p,batch:'',expiry:'',grp:r.grp,match:null,_code:r.code}));
   if(recL.length){try{const p={date:SI_MM.date,supplier:MM_SUP,number:SI_MM.no,lines:recL.map(({_code,...l})=>l)};const {data:rid,error}=await sb.rpc('apply_receipt',{p});if(error)throw error;
@@ -287,10 +287,11 @@ document.addEventListener('click',async e=>{
         if(it&&!it.supplier)setField(it.id,{supplier:MM_SUP}).catch(()=>{})})}
     catch(er){err++;console.error(er);toast(t('Не удалось провести приход')+': '+(er.message||er),{err:true})}}
   for(const r of siRows){if(!siOn[r.code])continue;const id=siPick[r.code],it=items[id];
-    try{if(it){const p={};if(it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005)p.buy_price=r.p;if(!it.supplier)p.supplier=MM_SUP;if(Object.keys(p).length){await setField(id,p);up++}}
+    try{if(it){const p={};if(it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005)p.buy_price=r.p;if(canonSup(it.supplier||'')!==MM_SUP)p.supplier=MM_SUP;if(Object.keys(p).length){await setField(id,p);up++}
+        if(!(+it.qty>0)){const n=siQty[r.code]??(r.q+r.b);if(n>0){const per=+it.per_pack>1?+it.per_pack:1;await move(id,r2(n*per-(+it.qty||0)),'adjust',t('Счёт {n}',{n:SI_MM.no}),t('Остаток из счёта Medi-Market'));qset++}}}
       else{const row={name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:MM_SUP,buy_price:r.p,updated_by:me};
         const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;siPick[r.code]=x.id;add++}
       siOn[r.code]=false}catch(er){err++;console.error(er)}}
   await metaSave({__si_mm:{no:SI_MM.no,at:new Date().toISOString(),up,add}}).catch(()=>{});
-  bumpGen();renderSI();b.disabled=false;toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
+  bumpGen();renderSI();b.disabled=false;toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(qset?' · '+t('остаток проставлен: {n}',{n:qset}):'')+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
 });
