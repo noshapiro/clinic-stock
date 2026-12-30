@@ -68,7 +68,7 @@ function renderStock(){
   else if(mode==='grp')GROUPS.forEach(g=>{const part=rows.filter(it=>gkey(it)===g);if(part.length)html+=`<div class="grow-h">${esc(t(g))} <span class="muted" style="font-weight:400">${part.length}</span></div>`+part.map(row).join('')});
   else html=rows.map(row).join('');
   $('invBody').innerHTML=html;
-  syncSel($('ckStock'),$('delStock'),stockIds);
+  syncSel($('ckStock'),$('delStock'),stockIds);if(typeof syncMergeStock==='function')syncMergeStock();
   renderDupNote();
 }
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;stockFilter=b.dataset.f;renderStock()};

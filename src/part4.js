@@ -12,7 +12,7 @@ function onPick(e,box,btn,idsFn){
   const ck=e.target;if(!ck.dataset||!ck.dataset.ck)return;
   if(ck.checked)picked.add(ck.dataset.ck);else picked.delete(ck.dataset.ck);
   btn.dataset.sure='';syncSel(box,btn,idsFn());
-  if(btn.id==='delPrice')syncMerge();
+  if(btn.id==='delPrice')syncMerge();if(btn.id==='delStock')syncMergeStock();
 }
 function wireAll(box,idsFn){box.onchange=()=>{idsFn().forEach(id=>box.checked?picked.add(id):picked.delete(id));['delStock','delSum','delPrice'].forEach(id=>$(id).dataset.sure='');renderView()}}
 function wireDel(btn,box,idsFn){
@@ -37,7 +37,9 @@ wireAll($('ckSum'),()=>sumIds);wireDel($('delSum'),$('ckSum'),()=>sumIds);
 wireAll($('ckPrice'),()=>priceIds);wireDel($('delPrice'),$('ckPrice'),()=>priceIds);
 
 /* ================= ОБЪЕДИНЕНИЕ ================= */
-function syncMerge(){const n=priceIds.filter(id=>picked.has(id)).length;$('mergePrice').disabled=n!==2;$('mergePrice').textContent=n===2?t('Объединить 2 позиции'):t('Объединить')}
+let mergeIds=[];
+function syncMerge(){const n=priceIds.filter(id=>picked.has(id)).length;$('mergePrice').disabled=n<2;$('mergePrice').textContent=n>=2?t('Объединить {n} поз.',{n}):t('Объединить')}
+function syncMergeStock(){const b=$('mergeStock');if(!b)return;const n=stockIds.filter(id=>picked.has(id)).length;b.disabled=n<2;b.textContent=n>=2?t('Объединить {n} поз.',{n}):t('Объединить выбранные')}
 function mergeChoice(it){
   const en=enOf(it);
   return `<label class="fld" style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line2);border-radius:10px;margin-bottom:8px">
@@ -45,24 +47,26 @@ function mergeChoice(it){
     <span><b style="color:var(--ink)">${esc(it.name)}</b>${en?`<br><span class="muted">${esc(en)}</span>`:''}<br><span class="muted">${esc(t('Остаток'))}: ${fmtN(it.qty)} · ${esc(t('закупка'))} ${it.buy_price??'—'} · ${esc(t('пациенту'))} ${it.sell_price??'—'}</span></span>
   </label>`;
 }
-function openMerge(){
-  const ids=priceIds.filter(id=>picked.has(id));
-  if(ids.length!==2||!items[ids[0]]||!items[ids[1]])return;
+function openMerge(fromIds){
+  const ids=(Array.isArray(fromIds)?fromIds:priceIds).filter(id=>picked.has(id)&&items[id]);
+  if(ids.length<2)return;mergeIds=ids;
   const pair=ids.map(id=>items[id]);
-  const prefer=pair.find(it=>isHe(it.name)&&!isHe(pair.find(x=>x.id!==it.id).name))||pair.find(it=>it.sell_price!=null&&pair.find(x=>x.id!==it.id).sell_price==null)||pair[0];
-  $('mergeChoices').innerHTML=`<p class="muted">${esc(t('Какое название оставить:'))}</p>`+pair.map(mergeChoice).join('');
+  const score=it=>(isHe(it.name)?1:0)+(it.qty>0?4:0)+(it.sell_price!=null?2:0)+(it.supplier?1:0)+(enOf(it)?1:0);
+  const prefer=pair.slice().sort((a,b)=>score(b)-score(a))[0];
+  $('mergeChoices').innerHTML=`<p class="muted">${esc(t('Какое название оставить:'))}</p>`+pair.map(mergeChoice).join('')+`<p class="small muted">${esc(t('Остатки сложатся; мехирон, партии и история перейдут в оставшуюся позицию. Отменить объединение нельзя.'))}</p>`;
   const radio=$('mergeChoices').querySelector(`input[value="${prefer.id}"]`);if(radio)radio.checked=true;
   $('mergeDlg').hidden=false;
 }
-$('mergePrice').onclick=openMerge;
+$('mergePrice').onclick=()=>openMerge(priceIds);
+if($('mergeStock'))$('mergeStock').onclick=()=>openMerge(stockIds);
 $('mergeClose').onclick=()=>{$('mergeDlg').hidden=true};
 $('mergeDlg').onclick=e=>{if(e.target===$('mergeDlg'))$('mergeDlg').hidden=true};
 $('mergeOk').onclick=async()=>{
   const keepId=$('mergeChoices').querySelector('input[name=mergeKeep]:checked')?.value;
-  const ids=priceIds.filter(id=>picked.has(id)),dropId=ids.find(id=>id!==keepId);
-  if(!keepId||!dropId)return;
+  const drops=mergeIds.filter(id=>id!==keepId&&items[id]);
+  if(!keepId||!drops.length)return;
   $('mergeOk').disabled=true;
-  try{await mergePair(keepId,dropId);$('mergeDlg').hidden=true;toast(t('Объединено в «{n}». Вторая позиция убрана.',{n:items[keepId].name}))}
+  try{for(const d of drops)await mergePair(keepId,d);drops.forEach(id=>picked.delete(id));picked.delete(keepId);$('mergeDlg').hidden=true;toast(t('Объединено в «{n}»: {k} поз.',{n:items[keepId]?nm(items[keepId]):'',k:drops.length+1}));renderView()}
   catch(e){fail('Не удалось объединить',e)}
   $('mergeOk').disabled=false;
 };
