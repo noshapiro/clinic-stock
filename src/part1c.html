@@ -49,6 +49,11 @@ body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
 
 <div class="dlgw" id="dlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <h3 id="dlgT" data-i>Позиция</h3>
+  <div id="eAiBox" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 10px">
+    <label class="btn p" style="min-height:40px"><span data-i>📷 Сфотографировать упаковку</span><input type="file" id="eAiCam" accept="image/*,.heic,.heif" capture="environment" hidden></label>
+    <label class="btn" style="min-height:40px"><span data-i>Загрузить фото</span><input type="file" id="eAiFile" accept="image/*,.heic,.heif" multiple hidden></label>
+    <span class="small muted" id="eAiSt" data-i>Название, дозировка и фасовка заполнятся сами</span>
+  </div>
   <label class="fld"><span data-i>Наименование (как в накладной)</span><input id="eName"></label>
   <div class="grid2">
     <label class="fld"><span data-i>Название на иврите</span><input id="eHe" dir="rtl"></label>

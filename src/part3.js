@@ -252,10 +252,10 @@ function openNew(grp){
   const tmp={id:'__new',_new:true,name:'',name_he:'',name_en:'',grp:g,unit:g==='Корма'?'кг':'шт',per_pack:1,qty:0,min_packs:0,buy_price:null,sell_price:null,supplier:'',barcode:''};
   if('sell_unit' in any)tmp.sell_unit=null;if('species' in any)tmp.species=null;
   items.__new=tmp;openEdit('__new');delete items.__new;cur=tmp;
-  $('dlgT').textContent=t('Новая позиция');$('eDel').hidden=true;$('eHe').focus();
+  $('dlgT').textContent=t('Новая позиция');$('eDel').hidden=true;$('eAiBox').hidden=false;$('eAiSt').textContent=t('Название, дозировка и фасовка заполнятся сами');$('eHe').focus();
 }
 function openEdit(id){
-  cur=items[id];if(!cur)return;$('eDel').hidden=false;
+  cur=items[id];if(!cur)return;$('eDel').hidden=false;$('eAiBox').hidden=true;
   $('dlgT').textContent=nm(cur);
   $('eName').value=cur.name;$('eHe').value=cur.name_he||'';$('eEn').value=cur.name_en||'';$('eGrp').innerHTML=grpOpts(cur.grp);
   $('ePer').value=cur.per_pack||1;{const cu=normUnit(cur.unit);$('eUnit').innerHTML=UNIT_OK.filter(u=>u!=='').map(u=>`<option value="${esc(u)}">${esc(uL(u))}</option>`).join('')+(UNIT_OK.includes(cu)?'':`<option value="${esc(cu)}">${esc(cu)}</option>`);$('eUnit').value=cu||'шт';}$('ePacks').value=r2(packsOf(cur));$('eQty').value=r2(cur.qty);
@@ -764,3 +764,28 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-newitem]'))open
 
 $('invCam').onclick=()=>{closeScan();go('intake');$('cam').click()};
 $('invFile').onclick=()=>{closeScan();go('intake');$('file').click()};
+
+/* распознать упаковку по фото и заполнить карточку новой позиции */
+async function eAiRecognize(files){
+  files=[...files||[]].slice(0,4);if(!files.length||!cur||!cur._new)return;
+  $('eAiSt').textContent=t('Распознаю упаковку… обычно 10–20 секунд');$('eSave').disabled=true;
+  try{
+    const images=[];for(const f of files){const b=await shrink(f);images.push({media_type:'image/jpeg',data:await b64(b)})}
+    const known=Object.values(items).map(it=>({id:it.id,name:it.name,name_he:it.name_he||'',name_en:it.name_en||'',per_pack:it.per_pack,unit:it.unit}));
+    const d=await ai({mode:'invoice',images,pdfs:[],text:'Это НЕ накладная, а фото упаковки одного ветеринарного препарата или товара. Верни ровно одну строку: название на иврите и английском (бренд, форма, дозировка, вес/объём), группу, единицу и сколько единиц в упаковке. Количество упаковок = 1.',known});
+    const l=d&&Array.isArray(d.lines)&&d.lines[0];if(!l)throw new Error(t('Не удалось распознать. Сфотографируйте упаковку ровнее, чтобы было видно название.'));
+    if(l.name_he)$('eHe').value=l.name_he;if(l.name_en)$('eEn').value=l.name_en;
+    if(!$('eName').value)$('eName').value=l.name_he||l.name_en||l.name||'';
+    if(l.grp&&GROUPS.includes(l.grp))$('eGrp').value=l.grp;
+    const u=normUnit(l.unit||'');if(u&&[...$('eUnit').options].some(o=>o.value===u))$('eUnit').value=u;
+    if(+l.per_pack>0)$('ePer').value=+l.per_pack;
+    if(l.price!=null&&!$('eBuy').value)$('eBuy').value=l.price;
+    if(l.expiry)cur._expiry=l.expiry;
+    const m=l.match&&items[l.match];
+    $('eAiSt').innerHTML=m?esc(t('Похоже, эта позиция уже есть на складе: «{n}».',{n:nm(m)}))+` <button type="button" class="astext" data-eaiopen="${esc(m.id)}">${esc(t('Открыть её'))}</button>`:esc(t('Готово — проверьте поля и нажмите «Сохранить».'));
+  }catch(e){$('eAiSt').textContent=t('Ошибка распознавания')+': '+e.message}
+  finally{$('eSave').disabled=false}
+}
+$('eAiCam').onchange=e=>{eAiRecognize(e.target.files);e.target.value=''};
+$('eAiFile').onchange=e=>{eAiRecognize(e.target.files);e.target.value=''};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-eaiopen]');if(!b)return;closeDlg();openItem(b.dataset.eaiopen)});
