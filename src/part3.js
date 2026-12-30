@@ -64,7 +64,7 @@ function renderStock(){
   const present=GROUPS.filter(g=>list.some(it=>gkey(it)===g));
   const nLow=list.filter(isLow).length,nExp=list.filter(it=>{const e=nearExp(it);return e&&e<=s}).length;
   const chip=(k,l,cls='')=>`<button class="pill ${cls}" data-f="${esc(k)}" aria-pressed="${stockFilter===k}">${esc(l)}</button>`;
-  $('chips').innerHTML=chip('all',t('Все')+' · '+list.length)+(nLow?chip('low',t('Мало')+' · '+nLow,'lowp'):'')+(nExp?chip('exp',t('Скоро срок')+' · '+nExp):'')+present.map(g=>chip(g,t(g))).join('');
+  $('chips').innerHTML=chip('all',t('Все')+' · '+list.length)+(nLow?chip('low',t('Мало')+' · '+nLow,'lowp'):'')+(nExp?chip('exp',t('Скоро срок')+' · '+nExp):'')+`<select id="grpSel" aria-label="${esc(t('Категория'))}" class="grpsel2${GROUPS.includes(stockFilter)?' on':''}"><option value="">${esc(t('Категория…'))}</option>${present.map(g=>`<option value="${esc(g)}"${stockFilter===g?' selected':''}>${esc(t(g))} · ${list.filter(it=>gkey(it)===g).length}</option>`).join('')}</select>`;
   let rows=list.filter(it=>(!q||[it.name,it.name_he,it.name_en,it.barcode].some(v=>norm(v).includes(q)))
     &&(stockFilter==='all'||(stockFilter==='low'&&isLow(it))||(stockFilter==='exp'&&(()=>{const e=nearExp(it);return e&&e<=s})())||gkey(it)===stockFilter));
   stockShown=()=>rows;
@@ -95,6 +95,7 @@ function renderStock(){
   renderDupNote();
 }
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;stockFilter=b.dataset.f;renderStock()};
+$('chips').onchange=e=>{if(e.target.id!=='grpSel')return;stockFilter=e.target.value||'all';renderStock()};
 $('q').oninput=renderStock;$('stockSort').onchange=renderStock;
 $('invBody').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
