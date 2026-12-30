@@ -131,14 +131,15 @@ function foodSpecies(it){
 const BRANDS=["Hill's",'Royal Canin','Другое'],SPECIES=['Кошки','Собаки','Не указано'];
 function renderPrice(){
   const q=norm($('pq').value);priceQ=!!q;
-  const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort((a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru'));
+  const bySup=$('pSort').value==='sup',byNm=(a,b)=>nm(a).localeCompare(nm(b),lang==='he'?'he':'ru');
+  const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort(bySup?(a,b)=>{const x=canonSup(a.supplier||''),y=canonSup(b.supplier||'');return (!x&&y?1:x&&!y?-1:x.localeCompare(y))||byNm(a,b)}:byNm);
   $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам и на кошек и собак. Закупка — из накладной; цену для пациента за упаковку и за штуку вписывают вручную.')+' '+t('Чтобы перенести позицию в другую группу, перетащите строку на заголовок группы.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
   const row=it=>{
     const en=enOf(it);
     return `<tr data-id="${esc(it.id)}" draggable="true" class="dragrow">
       <td class="ck adm"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))}"></td>
       <td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button></td>
-      <td>${en?esc(en):'<span class="miss">—</span>'}</td>
+      <td>${en?esc(en):'<span class="miss">—</span>'}${bySup?`<div class="muted small"><b>${esc(it.supplier?canonSup(it.supplier):t('без поставщика'))}</b></div>`:''}</td>
       <td class="n"><input data-k="buy_price" inputmode="decimal" value="${it.buy_price??''}" placeholder="${esc(t('из накладной'))}" aria-label="${esc(t('Закупка, ₪'))}"></td>
       <td class="n"><input data-k="sell_price" inputmode="decimal" value="${it.sell_price??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за уп., ₪'))}"${isAdmin?'':' disabled'}></td>
       <td class="n">${'sell_unit' in it?`<input data-k="sell_unit" inputmode="decimal" value="${it.sell_unit??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за шт., ₪'))}"${isAdmin?'':' disabled'}><div class="muted small" style="text-align:center;margin-top:2px">${esc(t('за'))} ${esc(uL(it.unit))}</div>`:''}</td>
@@ -169,7 +170,7 @@ function renderPrice(){
   priceIds=visible;$('priceBody').innerHTML=html;
   syncSel($('ckPrice'),$('delPrice'),priceIds);syncMerge();
 }
-$('pq').oninput=renderPrice;
+$('pq').oninput=renderPrice;$('pSort').onchange=renderPrice;
 $('priceFold').onclick=()=>{priceAllOpen=false;priceTog.clear();renderPrice()};
 $('priceOpen').onclick=()=>{priceAllOpen=true;priceTog.clear();renderPrice()};
 $('priceBody').onclick=e=>{
@@ -215,7 +216,7 @@ let sortK='he',sortDir=1;
 const grpIdx=g=>{const i=GROUPS.indexOf(g);return i<0?GROUPS.length-1:i};
 function renderSum(){
   const q=norm($('sq').value),grouped=$('byGroup').checked;
-  const val={he:it=>heOf(it),en:it=>enOf(it).toLowerCase(),grp:it=>grpIdx(it.grp),packs:it=>packsOf(it),qty:it=>it.qty};
+  const val={he:it=>heOf(it),en:it=>enOf(it).toLowerCase(),sup:it=>it.supplier?canonSup(it.supplier):'',grp:it=>grpIdx(it.grp),packs:it=>packsOf(it),qty:it=>it.qty};
   const cmp=(a,b)=>{const x=val[sortK](a),y=val[sortK](b);const r=typeof x==='number'?x-y:(!x&&y?1:x&&!y?-1:String(x).localeCompare(String(y),isHe(x)?'he':'en'));return r*sortDir||a.name.localeCompare(b.name)};
   const list=Object.values(items).filter(inStock).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort(cmp);
   sumIds=list.map(it=>it.id);
@@ -224,12 +225,13 @@ function renderSum(){
     <td>${he?`<button class="astext he" data-open="${esc(it.id)}">${esc(he)}</button>`:`<button class="s" data-ed="${esc(it.id)}">${esc(t('Добавить'))}</button>`}</td>
     <td>${en?`<button class="astext" data-open="${esc(it.id)}">${esc(en)}</button>`:'<span class="miss">—</span>'}</td>
     <td>${esc(gL(it.grp))}</td>
+    <td class="small">${it.supplier?esc(canonSup(it.supplier)):'<span class="miss">—</span>'}</td>
     <td class="n">${fmtN(packsOf(it))}</td>
     <td class="n">${it.per_pack>1?`<b>${fmtN(it.qty)}</b> ${u}`:'<span class="miss">—</span>'}</td>
     <td><button class="s" data-ed="${esc(it.id)}">${esc(t('Изменить'))}</button></td></tr>`};
   let html='';
-  if(!list.length)html=`<tr><td colspan="7" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Склад пуст'))}</td></tr>`;
-  else if(grouped)GROUPS.forEach(g=>{const part=list.filter(it=>grpOf(it)===g);if(part.length)html+=`<tr class="grp"><td colspan="7" style="padding:12px 10px">${esc(t(g))}<span class="cnt">${part.length}</span></td></tr>`+part.map(row).join('')});
+  if(!list.length)html=`<tr><td colspan="8" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Склад пуст'))}</td></tr>`;
+  else if(grouped)GROUPS.forEach(g=>{const part=list.filter(it=>grpOf(it)===g);if(part.length)html+=`<tr class="grp"><td colspan="8" style="padding:12px 10px">${esc(t(g))}<span class="cnt">${part.length}</span></td></tr>`+part.map(row).join('')});
   else html=list.map(row).join('');
   $('sumBody').innerHTML=html;
   syncSel($('ckSum'),$('delSum'),sumIds);

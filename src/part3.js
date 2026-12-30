@@ -47,6 +47,7 @@ function renderStock(){
   stockShown=()=>rows;
   const byName=(a,b)=>String(heOf(a)||a.name||'').localeCompare(String(heOf(b)||b.name||''),'he',{numeric:true,sensitivity:'base'});
   if(mode==='grp')rows.sort((a,b)=>(GROUPS.indexOf(gkey(a))-GROUPS.indexOf(gkey(b)))||byName(a,b));
+  else if(mode==='sup')rows.sort((a,b)=>{const x=canonSup(a.supplier||''),y=canonSup(b.supplier||'');return (!x&&y?1:x&&!y?-1:x.localeCompare(y))||byName(a,b)});
   else if(mode==='exp')rows.sort((a,b)=>(nearExp(a)||'9999').localeCompare(nearExp(b)||'9999')||byName(a,b));
   else if(mode==='old'||mode==='new'){const dir=mode==='old'?1:-1;rows.sort((a,b)=>{if(!a.last_in&&!b.last_in)return byName(a,b);if(!a.last_in)return 1;if(!b.last_in)return -1;return (a.last_in<b.last_in?-1:a.last_in>b.last_in?1:0)*dir||byName(a,b)})}
   else rows.sort(byName);
@@ -57,7 +58,7 @@ function renderStock(){
     const su=pk||bagW(it)?PK():uL(it.unit);
     return `<div class="irow${isLow(it)?' low':''}">
       <span class="ck"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))} ${esc(nm(it))}"></span>
-      <button class="nm" data-open="${esc(it.id)}"><b dir="auto" style="text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(gL(it.grp))}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span><span class="enm" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</span></button>
+      <button class="nm" data-open="${esc(it.id)}"><b dir="auto" style="text-align:${lang==='he'?'right':'left'}">${esc(heOf(it)||it.name)}</b><span class="muted small">${esc(gL(it.grp))}${$('stockSort').value==='sup'?' · <b>'+esc(it.supplier?canonSup(it.supplier):t('без поставщика'))+'</b>':''}${it.ordered_at?' · '+esc(t('заказано'))+' '+fmtDs(it.ordered_at.slice(0,10)):''}</span><span class="enm" dir="ltr">${enOf(it)?esc(enOf(it)):'<span class="miss">—</span>'}</span></button>
       <span class="q"><button class="astext qe" data-qe="${esc(it.id)}" title="${esc(t('Ввести количество'))}">${qtyTxt(it)} <span class="muted" aria-hidden="true">✎</span></button>${isLow(it)?' <span class="chip c-warn" style="font-size:12px">'+esc(t('мало'))+'</span>':''}</span>
       <span class="exp">${e?(soon?`<span class="chip ${e<today()?'c-warn':'c-amber'}">${fmtD(e)}</span>`:fmtD(e)):'<span class="miss">—</span>'}</span>
       <span class="qa step"><button data-qm="${esc(it.id)}" aria-label="${esc(t('Списать'))} 1 ${esc(su)}">−</button><button data-qp="${esc(it.id)}" aria-label="${esc(t('Добавить'))} 1 ${esc(su)}">+</button>${it.per_pack>1?`<button class="u" data-qu="${esc(it.id)}" aria-label="${esc(t('Единица'))}">${esc(su)}</button>`:`<span class="u chip c-acc" style="min-height:0;height:auto">${esc(su)}</span>`}</span>
