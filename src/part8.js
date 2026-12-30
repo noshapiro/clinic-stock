@@ -30,12 +30,15 @@ async function fxApply(f,i){
   }
 }
 function renderFixes(){
+  setTimeout(()=>{const a=$('fxAllSel');if(a)a.indeterminate=a.dataset.mixed==='1'},0);
   const st=FIXES.map(fxState),todo=st.filter(s=>s==='todo').length;
   if(!fxSel)fxSel=FIXES.map(f=>f.on!==false);
   const nm2=r=>{const it=fxFind(r);return it?`<button class="astext" data-open="${esc(it.id)}"><span dir="auto">${esc(r.he)}</span> <span class="muted">· ${esc(r.en)}</span></button>`:`<span dir="auto">${esc(r.he)}</span>`};
   $('fxBox').hidden=!isAdmin;if(!isAdmin)return;
   $('fxBox').innerHTML=`<div class="chk-h"><b>${esc(t('Исправления по выгрузке склада'))}</b><span class="muted small">${esc(t('осталось {n} из {m}',{n:todo,m:FIXES.length}))}</span>${todo?`<button class="p" id="fxGo">${esc(t('Применить отмеченные'))}</button>`:''}</div>
     <p class="small muted" style="margin:0 0 6px">${esc(t('Я проверила все позиции из выгрузки и описания препаратов в интернете. Отметьте, что применить; после применения строка станет «готово».'))}</p>
+    ${todo?(()=>{const idx=FIXES.map((f,i)=>i).filter(i=>st[i]==='todo'),on=idx.filter(i=>fxSel[i]).length;
+      return `<div class="chk-r" style="border-top:0"><label class="chk" style="flex:none"><input type="checkbox" id="fxAllSel"${on===idx.length?' checked':''}${on&&on<idx.length?' data-mixed="1"':''}> <b>${esc(t('Выделить все'))}</b></label><span class="muted small">${esc(t('отмечено {n} из {m}',{n:on,m:idx.length}))}</span></div>`})():''}
     ${FIXES.map((f,i)=>{const s=st[i];if(s==='done'&&!fxShowAll)return '';
       return `<div class="chk-r"><label class="chk" style="flex:none"><input type="checkbox" data-fx="${i}"${fxSel[i]&&s==='todo'?' checked':''}${s!=='todo'?' disabled':''}></label>
       <div style="min-width:0;flex:1 1 300px"><div class="small"><b>${esc(t(fxLabel[f.t]))}</b>${f.t==='grp'?' → '+esc(t(f.v)):f.t==='unit'?' → '+esc(uL(f.u))+(f.pp>1?', '+esc(t('в упаковке'))+' '+f.pp:''):f.t==='en'?' → '+esc(f.v):''}</div>
@@ -46,7 +49,9 @@ function renderFixes(){
     <button class="astext" id="fxAll">${esc(t(fxShowAll?'Скрыть готовые':'Показать готовые'))}</button>`;
 }
 let fxShowAll=false;
-document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-fx]');if(c&&fxSel)fxSel[+c.dataset.fx]=c.checked;const m=e.target.closest&&e.target.closest('[data-fxm]');if(m)fxMode[+m.dataset.fxm]=m.value});
+document.addEventListener('change',e=>{
+  if(e.target.id==='fxAllSel'&&fxSel){const v=e.target.checked;FIXES.forEach((f,i)=>{if(fxState(f)==='todo')fxSel[i]=v});renderFixes();return}
+  const c=e.target.closest&&e.target.closest('[data-fx]');if(c&&fxSel){fxSel[+c.dataset.fx]=c.checked;renderFixes()}const m=e.target.closest&&e.target.closest('[data-fxm]');if(m)fxMode[+m.dataset.fxm]=m.value});
 document.addEventListener('click',async e=>{
   if(e.target.closest('#fxAll')){fxShowAll=!fxShowAll;renderFixes();return}
   const b=e.target.closest('#fxGo');if(!b)return;
