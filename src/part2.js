@@ -68,7 +68,7 @@ const money=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','
 const fmtM=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const fmtP=v=>{const n=money(v);return n==null?'':n.toLocaleString(lang==='he'?'he-IL':'ru-RU',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
 const FLEA='Блохи и клещи';
-const FLEA_RE=/simparica|סימפר[י]?קה|nex\s*-?gard|נקסג[א]?רד|seresto|סרסטו|bravecto|ברב[ו]?קטו|ברווקטו|stronghold|סטרונג\s*הולד|сим?парик|нексгард|сересто|бравекто|стронгхолд/i;
+const FLEA_RE=/simparica|סימפר[י]?קה|nex\s*-?gard|נקסג[א]?רד|seresto|סרסטו|bravecto|ברב[ו]?קטו|ברווקטו|stronghold|סטרונג\s*הולד|advocate|אד[ו]?וו?קאט|אדבוקט|адвокат|сим?парик|нексгард|сересто|бравекто|стронгхолд/i;
 const isFlea=it=>FLEA_RE.test([it.name,it.name_he,it.name_en].filter(Boolean).join(' '));
 /* килограммы бывают только у кормов: у остальных (Бравекто 10-20 кг и т.п.) «кг» — это весовая категория животного, а считаются они упаковками */
 const KG_RE=/^\s*(кг|kg|ק\s*["״']?\s*ג)\s*\.?\s*$/i;
@@ -108,6 +108,11 @@ async function loadAll(){
   $('v2note').hidden=hasV2||!isAdmin;
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
   if(typeof loadBinds==='function')await loadBinds();
+  /* разовые переносы по просьбе: выполняются один раз и помечаются в базе */
+  if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_advocate){
+    const adv=Object.values(items).filter(it=>/advocate|אד[ו]?וו?קאט|אדבוקט|адвокат/i.test([it.name,it.name_he,it.name_en].join(' ')));
+    try{for(const it of adv){const p={};if(it.supplier!==VETMARKET)p.supplier=VETMARKET;if(it.grp!==FLEA)p.grp=FLEA;if(Object.keys(p).length){const {error}=await sb.from('items').update(p).eq('id',it.id);if(error)throw error;Object.assign(it,p)}}
+      await metaSave({__mig_advocate:new Date().toISOString()});if(adv.length)setTimeout(()=>toast(t('Advocate: {n} поз. → ВетМаркет, «Блохи и клещи»',{n:adv.length})),800)}catch(e){console.warn(e)}}
   if(typeof calcListed==='function')calcListed();
   $('supList').innerHTML=[...new Set([...Object.keys(suppliers),...receipts.map(r=>r.supplier).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('');
   renderView();
