@@ -244,16 +244,21 @@ const SI_MM={no:'SI266027372',date:'2026-12-30',L:[
 let siRows=[],siPick={},siOn={},siQty={},siShowDone=false;
 const siDone=r=>{const it=items[siPick[r.code]];return !!it&&it.buy_price!=null&&Math.abs(+it.buy_price-r.p)<=0.005&&canonSup(it.supplier||'')===MM_SUP&&+it.qty>0};
 function siLeft(){try{siBuild();return siRows.filter(r=>!siDone(r)).length}catch(_){return 0}}
-function siCardSync(){const c=$('siCard');if(!c)return;const n=siLeft();$('siCardN').textContent=n?t('Осталось сверить: {n} поз.',{n}):t('Сверено ✓');$('siCardN').style.color=n?'var(--warn)':'var(--ok)';$('siCardB').textContent=n?t('Сверить'):t('Открыть')}
+function siCardSync(){const c=$('siCard');if(!c)return;c.hidden=!!(BINDS&&BINDS.__si_mm_done);if(c.hidden)return;const n=siLeft();$('siCardN').textContent=n?t('Осталось сверить: {n} поз.',{n}):t('Сверено ✓');$('siCardN').style.color=n?'var(--warn)':'var(--ok)';$('siCardB').textContent=n?t('Сверить'):t('Открыть')}
 const siDigits=s=>String(s||'').replace(/\D+/g,'');
 function siLoaded(sh){const d=siDigits(sh);return receipts.find(r=>{const x=siDigits(r.number);return x&&(x.includes(d)||d.includes(x)&&x.length>=6)})||null}
 function siMatch(L){const tx=it=>[it.name,it.name_he,it.name_en].join(' ');
   const c=Object.values(items).filter(it=>!isTier(it)&&L[8].every(r=>typeof r==='string'?!new RegExp(r.slice(1),'i').test(tx(it)):r.test(tx(it))));
   if(c.length){c.sort((a,b)=>(+b.qty>0)-(+a.qty>0)||(canonSup(b.supplier||'')===MM_SUP)-(canonSup(a.supplier||'')===MM_SUP)||(b.buy_price!=null)-(a.buy_price!=null));return c[0].id}
   try{return findItem({name:L[2],name_en:L[2],name_he:L[3]})||''}catch(_){return ''}}
+function siMapGet(code){const m=(BINDS&&BINDS.__si_map)||{};if(m[code]&&items[m[code]])return m[code];
+  /* позиции, добавленные приходом по счёту: при объединении приход переходит на оставшуюся позицию */
+  const L=SI_MM.L.find(x=>x[1]===code);if(!L)return '';
+  for(const r of receipts){if(siDigits(r.number)!==siDigits(SI_MM.no))continue;for(const l of (r.lines||[])){if(l&&l.item_id&&items[l.item_id]&&(l.name===L[3]||l.name_he===L[3]||l.name_en===L[2]))return l.item_id}}
+  return ''}
 function siBuild(){const by=new Map();
   SI_MM.L.forEach(L=>{const k=L[1];if(!by.has(k))by.set(k,{code:k,en:L[2],he:L[3],grp:L[7],q:0,b:0,p:L[6],notes:[],L});const r=by.get(k);r.q+=L[4];r.b+=L[5];r.p=L[6];if(!r.notes.includes(L[0]))r.notes.push(L[0])});
-  siRows=[...by.values()];siRows.forEach(r=>{if(!(r.code in siPick))siPick[r.code]=siMatch(r.L)})}
+  siRows=[...by.values()];siRows.forEach(r=>{if(!siPick[r.code]||!items[siPick[r.code]])siPick[r.code]=siMapGet(r.code)||siMatch(r.L)})}
 function siLabel(it){return (heOf(it)||it.name||'')+(enOf(it)?' · '+enOf(it):'')}
 function openSI(){siBuild();siOn={};siShowDone=false;siRows.forEach(r=>{const it=items[siPick[r.code]];siOn[r.code]=!it||it.buy_price==null||Math.abs(+it.buy_price-r.p)>0.005||canonSup(it.supplier||'')!==MM_SUP||!(+it.qty>0)});
   $('siDL').innerHTML=Object.values(items).filter(it=>!isTier(it)).map(it=>`<option value="${esc(siLabel(it))}">`).join('');renderSI();$('siDlg').hidden=false}
@@ -280,6 +285,7 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('[data-siopen]'))return openSI();
   if(e.target.closest('#siClose')||e.target.id==='siDlg'){$('siDlg').hidden=true;siCardSync();return}
   if(e.target.closest('#siDoneT')){siShowDone=!siShowDone;renderSI();return}
+  if(e.target.closest('#siFinish')){if(!confirm(t('Завершить сверку счёта? Карточка исчезнет из «Проверки данных». Оставшиеся строки не будут применены.')))return;await metaSave({__si_mm_done:new Date().toISOString()}).catch(er=>fail('Не удалось',er));$('siDlg').hidden=true;siCardSync();toast(t('Счёт {n} сверен',{n:SI_MM.no}));return}
   const rc=e.target.closest('[data-sirec]');if(rc){const sh=rc.dataset.sirec;siBuild();
     const ls=SI_MM.L.filter(L=>L[0]===sh).map(L=>({name:L[3],name_he:L[3],name_en:L[2],packs:L[4]+L[5],price:L[6],grp:L[7],match:siPick[L[1]]||''}));
     $('siDlg').hidden=true;go('intake');queue=[];queueAt=0;openReview({supplier:MM_SUP,number:sh,lines:ls});
@@ -299,6 +305,6 @@ document.addEventListener('click',async e=>{
       else{const row={name:r.he,name_he:r.he,name_en:r.en,grp:r.grp,unit:'',per_pack:1,qty:0,min_packs:0,barcode:'',supplier:MM_SUP,buy_price:r.p,updated_by:me};
         const {data,error}=await sb.from('items').insert(row).select('*');if(error)throw error;const x=fix(data[0]);items[x.id]=x;siPick[r.code]=x.id;add++}
       siOn[r.code]=false}catch(er){err++;console.error(er);if(err===1)toast(t('Не удалось сохранить')+': '+(er.message||er),{err:true,ms:9000})}}
-  await metaSave({__si_mm:{no:SI_MM.no,at:new Date().toISOString(),up,add}}).catch(()=>{});
-  await loadAll();bumpGen();renderSI();siCardSync();b.disabled=false;if(!siLeft()&&!err){$('siDlg').hidden=true}toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(qset?' · '+t('остаток проставлен: {n}',{n:qset}):'')+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
+  {const map={...((BINDS&&BINDS.__si_map)||{})};siRows.forEach(r=>{if(items[siPick[r.code]])map[r.code]=siPick[r.code]});await metaSave({__si_map:map,__si_mm:{no:SI_MM.no,at:new Date().toISOString(),up,add}}).catch(()=>{})}
+  await loadAll();bumpGen();if(!siLeft()&&!err){await metaSave({__si_mm_done:new Date().toISOString()}).catch(()=>{});$('siDlg').hidden=true;toast(t('Счёт {n} сверен',{n:SI_MM.no}))}else renderSI();siCardSync();b.disabled=false;toast(t('Цены обновлены: {a} · новых позиций: {b}',{a:up,b:add})+(qset?' · '+t('остаток проставлен: {n}',{n:qset}):'')+(err?' · '+t('ошибок: {n}',{n:err}):''),{err:!!err});if(view==='check')renderCheck();
 });

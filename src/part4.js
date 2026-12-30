@@ -81,6 +81,13 @@ async function allReceiptLines(){
   for(let from=0;;from+=1000){const {data,error}=await sb.from('receipts').select('id,lines').range(from,from+999);if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break}
   return out;
 }
+/* ссылки на позицию в служебной записи (связки строк списков, сверка счёта, цены по дозировке и т.п.) переходят на оставшуюся позицию */
+async function remapMeta(from,to){if(typeof metaSave!=='function'||!BINDS)return;const p={};
+  for(const [k,v] of Object.entries(BINDS)){
+    if(v===from)p[k]=to;
+    else if(Array.isArray(v)&&v.includes(from))p[k]=[...new Set(v.map(x=>x===from?to:x))];
+    else if(v&&typeof v==='object'&&!Array.isArray(v)&&k.startsWith('__')){let ch=false;const o={};for(const [a,b] of Object.entries(v)){const a2=a===from?to:a,b2=b===from?to:b;if(a2!==a||b2!==b)ch=true;o[a2]=b2}if(ch)p[k]=o}}
+  if(Object.keys(p).length)await metaSave(p)}
 async function mergePair(keepId,dropId){
   const keep=items[keepId],drop=items[dropId];
   if(!keep||!drop||keepId===dropId)throw new Error(t('выберите две разные позиции'));
@@ -118,6 +125,7 @@ async function mergePair(keepId,dropId){
   const {error}=await sb.from('items').delete().eq('id',dropId);
   if(error){await saveItem({...keepBefore,id:keepId});for(const c of changed)await sb.from('receipts').update({lines:c.lines}).eq('id',c.id);throw error}
   delete items[dropId];picked.delete(keepId);picked.delete(dropId);
+  try{await remapMeta(dropId,keepId)}catch(e){console.warn(e)}
   pushUndo(t('объединение')+' «'+drop.name+'» + «'+keep.name+'»',{merge:{keep:keepBefore,drop:dropSnap,receipts:changed}});
   await loadAll();
 }
