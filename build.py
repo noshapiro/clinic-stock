@@ -21,6 +21,6 @@ for k,v in files.items():
 subprocess.run(f'npx -y esbuild@0.24.0 ./{D}src-app.css --minify --charset=utf8 --log-level=warning > {D}app.css',shell=True,check=True)
 for f in os.listdir(D):
     if f.startswith('src-'):os.remove(D+f)
-for f in ['config.js','manifest.webmanifest','icon.svg']:shutil.copy(f,D+f)
+for f in ['config.js','manifest.webmanifest','icon.svg','icon-180.png','icon-192.png','icon-512.png','favicon-32.png']:shutil.copy(f,D+f)
 shutil.copy(B+'i18n-he.js',D+'i18n-he.js')
 print('built',sorted(os.listdir(D)))
