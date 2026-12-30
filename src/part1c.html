@@ -101,6 +101,15 @@ body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
   <div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
 </div></div>
 
+<div class="dlgw" id="pfDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pfT" style="max-width:420px">
+  <h3 id="pfT" data-i>Мой профиль</h3>
+  <div style="display:flex;gap:16px;align-items:center;margin:8px 0 14px"><div id="pfAva"></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><label class="s" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:10px;padding:6px 12px"><span data-i>Загрузить фото</span><input id="pfFile" type="file" accept="image/*" hidden></label><button class="s" id="pfDel" data-i>Убрать фото</button></div></div>
+  <label class="fld"><span data-i>Имя</span><input id="pfName"></label>
+  <p class="muted small"><span id="pfEmail" class="ltr"></span> · <span id="pfRole"></span></p>
+  <p class="small amb" id="pfMsg"></p>
+  <div class="acts"><button id="pfClose" data-i>Отмена</button><button class="p" id="pfSave" data-i>Сохранить</button></div>
+</div></div>
 <div class="dlgw" id="recDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="recT" style="max-width:860px;width:100%">
   <h3 id="recT" data-i>Обновить склад по обходу</h3>
   <p class="muted" id="recSum"></p>

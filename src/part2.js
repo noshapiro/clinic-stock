@@ -330,6 +330,7 @@ async function start(){
     $('app').classList.toggle('noadm',!isAdmin);
     $('meName').textContent=who(me);$('meRole').textContent=t(isAdmin?'Администратор':'Сотрудник');
     $('meAva').textContent=$('meAva2').textContent=(who(me)[0]||'·').toUpperCase();
+    loadMyProfile();
     view=viewFromHash();
     showOnly('app');
     document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==view);

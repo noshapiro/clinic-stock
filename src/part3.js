@@ -117,7 +117,7 @@ function closeDrawer(){$('drawerWrap').hidden=true;drawerId=null}
 $('drawerWrap').onclick=e=>{if(e.target.id==='drawerWrap')closeDrawer()};
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
   if(!$('scanW').hidden){closeScan();return}
-  for(const id of ['recDlg','pickDlg','reasonDlg','supDlg','mergeDlg','dupDlg','dlg','moreW'])if(!$(id).hidden){$(id).hidden=true;return}
+  for(const id of ['pfDlg','recDlg','pickDlg','reasonDlg','supDlg','mergeDlg','dupDlg','dlg','moreW'])if(!$(id).hidden){$(id).hidden=true;return}
   if(!$('drawerWrap').hidden)closeDrawer()});
 function renderDrawer(){
   const it=items[drawerId];if(!it){closeDrawer();return}

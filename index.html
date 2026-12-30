@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=37">
+<link rel="stylesheet" href="app.css?v=38">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -231,13 +231,15 @@
 <section data-view="team" hidden>
 <div class="vhead"><div><h1 data-i>Сотрудники</h1><p data-i>Войти в склад могут только эти адреса. Новый сотрудник регистрируется на странице входа с той же почтой.</p></div></div>
 <form class="bar" id="teamForm">
+<input id="tName" data-ip="имя" placeholder="имя" style="max-width:180px">
 <input id="tEmail" class="grow" type="email" data-ip="почта сотрудника" placeholder="почта сотрудника" required>
 <select id="tRole"><option value="staff" data-i>Сотрудник</option><option value="admin" data-i>Администратор</option></select>
 <button class="p" data-i>Добавить</button>
 </form>
 <div id="teamMsg" class="muted" role="status"></div>
 <p class="muted" data-i>Сотрудник: приход, списание, инвентаризация, заказы. Администратор: ещё удаление позиций, цены для пациента и доступы.</p>
-<div class="card scroll"><table class="tb stack"><thead><tr><th data-i>Почта</th><th data-i>Роль</th><th data-i>Добавлен</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
+<div id="teamNoProf" class="card" hidden style="padding:12px 16px;background:var(--amberbg)"><span data-i>Чтобы у сотрудников были имена и аватарки, один раз запустите SQL из db/update-v4.sql в Supabase.</span></div>
+<div class="card scroll"><table class="tb stack"><thead><tr><th data-i>Сотрудник</th><th data-i>Роль</th><th data-i>Добавлен</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
 </section>
 </main>
 <nav class="bnav" aria-label="Разделы">
@@ -305,6 +307,15 @@
 <div class="reasons" id="reasonList"></div>
 <div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
 </div></div>
+<div class="dlgw" id="pfDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pfT" style="max-width:420px">
+<h3 id="pfT" data-i>Мой профиль</h3>
+<div style="display:flex;gap:16px;align-items:center;margin:8px 0 14px"><div id="pfAva"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label class="s" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:10px;padding:6px 12px"><span data-i>Загрузить фото</span><input id="pfFile" type="file" accept="image/*" hidden></label><button class="s" id="pfDel" data-i>Убрать фото</button></div></div>
+<label class="fld"><span data-i>Имя</span><input id="pfName"></label>
+<p class="muted small"><span id="pfEmail" class="ltr"></span> · <span id="pfRole"></span></p>
+<p class="small amb" id="pfMsg"></p>
+<div class="acts"><button id="pfClose" data-i>Отмена</button><button class="p" id="pfSave" data-i>Сохранить</button></div>
+</div></div>
 <div class="dlgw" id="recDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="recT" style="max-width:860px;width:100%">
 <h3 id="recT" data-i>Обновить склад по обходу</h3>
 <p class="muted" id="recSum"></p>
@@ -334,12 +345,12 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=37"></script>
-<script src="app-core.js?v=37"></script>
-<script src="app-views.js?v=37"></script>
-<script src="app-more.js?v=37"></script>
-<script src="app-lists.js?v=37"></script>
-<script src="app-rounds.js?v=37"></script>
-<script src="app-start.js?v=37"></script>
+<script src="i18n-he.js?v=38"></script>
+<script src="app-core.js?v=38"></script>
+<script src="app-views.js?v=38"></script>
+<script src="app-more.js?v=38"></script>
+<script src="app-lists.js?v=38"></script>
+<script src="app-rounds.js?v=38"></script>
+<script src="app-start.js?v=38"></script>
 </body>
 </html>

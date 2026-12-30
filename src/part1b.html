@@ -235,6 +235,9 @@
   .rb-ml{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto;margin-top:10px;background:#fff;border-radius:10px;padding:8px 10px;border:1px solid var(--line)}
   .rb-ml label{display:flex;gap:6px;align-items:baseline;font-size:14px}
   .rbtns{display:flex;gap:8px}
+  img.ava{object-fit:cover;padding:0}.ava.big{width:96px;height:96px;font-size:36px}
+  .tname{min-height:32px;padding:2px 8px;font-weight:600;max-width:220px}
+  #meAva,#meName,#meAva2{cursor:pointer}
   .chksec{padding:12px 16px;display:flex;flex-direction:column;gap:2px}
   .chk-h{display:flex;gap:10px;align-items:center;padding-bottom:6px}.chk-h .s{margin-inline-start:auto}
   .chk-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
@@ -348,13 +351,15 @@
   <section data-view="team" hidden>
     <div class="vhead"><div><h1 data-i>Сотрудники</h1><p data-i>Войти в склад могут только эти адреса. Новый сотрудник регистрируется на странице входа с той же почтой.</p></div></div>
     <form class="bar" id="teamForm">
+      <input id="tName" data-ip="имя" placeholder="имя" style="max-width:180px">
       <input id="tEmail" class="grow" type="email" data-ip="почта сотрудника" placeholder="почта сотрудника" required>
       <select id="tRole"><option value="staff" data-i>Сотрудник</option><option value="admin" data-i>Администратор</option></select>
       <button class="p" data-i>Добавить</button>
     </form>
     <div id="teamMsg" class="muted" role="status"></div>
     <p class="muted" data-i>Сотрудник: приход, списание, инвентаризация, заказы. Администратор: ещё удаление позиций, цены для пациента и доступы.</p>
-    <div class="card scroll"><table class="tb stack"><thead><tr><th data-i>Почта</th><th data-i>Роль</th><th data-i>Добавлен</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
+    <div id="teamNoProf" class="card" hidden style="padding:12px 16px;background:var(--amberbg)"><span data-i>Чтобы у сотрудников были имена и аватарки, один раз запустите SQL из db/update-v4.sql в Supabase.</span></div>
+    <div class="card scroll"><table class="tb stack"><thead><tr><th data-i>Сотрудник</th><th data-i>Роль</th><th data-i>Добавлен</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
   </section>
 </main>
 
