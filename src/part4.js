@@ -124,7 +124,7 @@ async function mergePair(keepId,dropId){
 
 /* ================= МЕХИРОН ================= */
 const priceTog=new Set();let priceAllOpen=false,priceQ=false;
-const isOpenP=k=>priceQ||(priceAllOpen?!priceTog.has(k):priceTog.has(k));
+const isOpenP=k=>true;
 const grpOf=it=>GROUPS.includes(it.grp)?it.grp:'Прочее';
 function foodBrand(it){
   const blob=[it.name,it.name_en,it.name_he].filter(Boolean).join(' ').toLowerCase();
@@ -141,8 +141,12 @@ function foodSpecies(it){
 const BRANDS=["Hill's",'Royal Canin','Другое'],SPECIES=['Кошки','Собаки','Не указано'];
 function renderPrice(){
   const q=norm($('pq').value);priceQ=!!q;
-  const bySup=$('pSort').value==='sup',byNm=byNameU;
-  const list=Object.values(items).filter(it=>!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q))).sort(bySup?(a,b)=>{const x=canonSup(a.supplier||''),y=canonSup(b.supplier||'');return (!x&&y?1:x&&!y?-1:x.localeCompare(y))||byNm(a,b)}:byNm);
+  const mode=$('pSort').value,bySup=mode==='sup',byNm=byNameU,fG=$('pGrp').value,fS=$('pSup').value;
+  {const gs=$('pGrp'),ss=$('pSup'),sn=supNames();
+    if(gs.options.length!==GROUPS.length+1)gs.innerHTML=`<option value="">${esc(t('Все категории'))}</option>`+GROUPS.map(g=>`<option value="${esc(g)}">${esc(t(g))}</option>`).join('');
+    const sk=sn.join('|');if(ss.dataset.k!==sk){ss.innerHTML=`<option value="">${esc(t('Все поставщики'))}</option>`+sn.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('')+`<option value="__none">${esc(t('без поставщика'))}</option>`;ss.dataset.k=sk}
+    gs.value=fG;ss.value=fS;}
+  const list=Object.values(items).filter(it=>(!q||[it.name,it.name_he,it.name_en].some(v=>norm(v).includes(q)))&&(!fG||grpOf(it)===fG)&&(!fS||(fS==='__none'?!it.supplier:canonSup(it.supplier||'')===fS))).sort(bySup?(a,b)=>{const x=canonSup(a.supplier||''),y=canonSup(b.supplier||'');return (!x&&y?1:x&&!y?-1:x.localeCompare(y))||byNm(a,b)}:byNm);
   $('priceNote').textContent=Object.keys(items).length?t('Все позиции по группам. Корма разбиты по брендам и на кошек и собак. Закупка — из накладной; цену для пациента за упаковку и за штуку вписывают вручную.')+' '+t('Чтобы перенести позицию в другую группу, перетащите строку на заголовок группы.')+(isAdmin?' '+t('Если одна и та же позиция попала дважды, отметьте обе и нажмите «Объединить».'):' '+t('Цену для пациента меняет только администратор.')):t('Позиции появятся здесь после первой проведённой накладной.');
   const row=it=>{
     const en=enOf(it);
@@ -158,21 +162,22 @@ function renderPrice(){
   };
   let html='',visible=[];
   if(!list.length)html=`<tr><td colspan="7" class="empty">${esc(t(Object.keys(items).length?'Ничего не найдено':'Пока нет позиций'))}</td></tr>`;
+  else if(mode!=='grp'){let last=null;list.forEach(it=>{if(bySup){const s=it.supplier?canonSup(it.supplier):t('без поставщика');if(s!==last){html+=`<tr class="grp"><td colspan="7"><b style="padding:0 6px">${esc(s)}</b><span class="cnt">${list.filter(x=>(x.supplier?canonSup(x.supplier):t('без поставщика'))===s).length}</span></td></tr>`;last=s}}html+=row(it);visible.push(it.id)})}
   else GROUPS.forEach(g=>{
-    const part=list.filter(it=>grpOf(it)===g);if(!part.length&&(priceQ||!isAdmin&&false||!Object.keys(items).length))return;
+    const part=list.filter(it=>grpOf(it)===g);if(!part.length&&(priceQ||fG||fS||!Object.keys(items).length))return;
     const open=isOpenP(g);
-    html+=`<tr class="grp droptg" data-dropg="${esc(g)}"><td colspan="7"><button type="button" class="grpbtn" data-grp="${esc(g)}" aria-expanded="${open}"><span aria-hidden="true">${open?'▾':'▸'}</span>${esc(t(g))}<span class="cnt">${part.length}</span></button></td></tr>`;
+    html+=`<tr class="grp droptg" data-dropg="${esc(g)}"><td colspan="7"><button type="button" class="grpbtn" data-grp="${esc(g)}" aria-expanded="${open}">${esc(t(g))}<span class="cnt">${part.length}</span></button></td></tr>`;
     if(!open)return;
     if(g!=='Корма'){html+=part.map(row).join('');visible.push(...part.map(it=>it.id));return}
     BRANDS.forEach(b=>{
       const inB=part.filter(it=>foodBrand(it)===b);if(!inB.length)return;
       const key=g+'·'+b,subOpen=isOpenP(key);
-      html+=`<tr class="sub"><td colspan="7"><button type="button" class="subbtn" data-sub="${esc(key)}" aria-expanded="${subOpen}"><span aria-hidden="true">${subOpen?'▾':'▸'}</span>${esc(t(b))}<span class="cnt">${inB.length}</span></button></td></tr>`;
+      html+=`<tr class="sub"><td colspan="7"><button type="button" class="subbtn" data-sub="${esc(key)}" aria-expanded="${subOpen}">${esc(t(b))}<span class="cnt">${inB.length}</span></button></td></tr>`;
       if(!subOpen)return;
       SPECIES.forEach(sp=>{
         const rows=inB.filter(it=>foodSpecies(it)===sp);if(!rows.length&&(sp==='Не указано'||!inB.some(it=>foodSpecies(it)==='Не указано')))return;
         const k2=key+'·'+sp,o2=isOpenP(k2);
-        html+=`<tr class="sub${sp==='Не указано'?'':' droptg'}"${sp==='Не указано'?'':` data-drop="${sp==='Кошки'?'cat':'dog'}"`}><td colspan="7"><button type="button" class="subbtn sub2" data-sub="${esc(k2)}" aria-expanded="${o2}"><span aria-hidden="true">${o2?'▾':'▸'}</span>${esc(t(sp))}<span class="cnt">${rows.length}</span></button></td></tr>`;
+        html+=`<tr class="sub${sp==='Не указано'?'':' droptg'}"${sp==='Не указано'?'':` data-drop="${sp==='Кошки'?'cat':'dog'}"`}><td colspan="7"><button type="button" class="subbtn sub2" data-sub="${esc(k2)}" aria-expanded="${o2}">${esc(t(sp))}<span class="cnt">${rows.length}</span></button></td></tr>`;
         if(o2){html+=rows.map(row).join('');visible.push(...rows.map(it=>it.id))}
       });
     });
@@ -180,7 +185,16 @@ function renderPrice(){
   priceIds=visible;$('priceBody').innerHTML=html;
   syncSel($('ckPrice'),$('delPrice'),priceIds);syncMerge();
 }
-$('pq').oninput=renderPrice;$('pSort').onchange=renderPrice;
+function priceRows(){const H=[t('Категория'),t('Название (иврит)'),t('Название (English)'),t('Поставщик'),t('Единица'),t('Закупка, ₪'),t('Пациенту за уп., ₪'),t('Пациенту за шт., ₪'),t('Примечание')];
+  const R=priceIds.map(id=>items[id]).filter(Boolean).map(it=>{const k=tierKids(it),ns=noSell(it);
+    return [t(grpOf(it)),heOf(it)||it.name||'',enOf(it)||'',it.supplier?canonSup(it.supplier):'',uL(it.unit)||'',it.buy_price??'',ns?'—':it.sell_price??'',ns?'—':it.sell_unit??'',ns?t('не продаём'):k.length&&it.sell_price==null?t('цена по дозировке')+': '+k.map(x=>doseLbl(x,it)+' — '+(x.sell_price??x.sell_unit??'—')).join('; '):isTier(it)?t('строка цены'):'']});return [H,R]}
+function priceTitle(){const p=[t('Мехирон')],g=$('pGrp').value,s=$('pSup').value,q=$('pq').value.trim();if(g)p.push(t(g));if(s)p.push(s==='__none'?t('без поставщика'):s);if(q)p.push('«'+q+'»');return p.join(' · ')}
+$('pXls').onclick=async()=>{const b=$('pXls');b.disabled=true;try{await loadScript(XLSX_SRC);const [H,R]=priceRows();const ws=XLSX.utils.aoa_to_sheet([H,...R]);ws['!cols']=[{wch:18},{wch:34},{wch:34},{wch:18},{wch:8},{wch:10},{wch:12},{wch:12},{wch:30}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,t('Мехирон').slice(0,30));XLSX.writeFile(wb,(priceTitle()+' '+new Date().toISOString().slice(0,10)).replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()+'.xlsx');toast(t('Скачано позиций: {n}',{n:R.length}))}catch(e){fail('Не удалось',e)}b.disabled=false};
+$('pPrint').onclick=()=>{const [H,R]=priceRows(),w=window.open('','_blank');if(!w){toast(t('Разрешите всплывающие окна для печати'),{err:true});return}
+  const e=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${e(priceTitle())}</title><style>body{font:12px system-ui,sans-serif;margin:16px}h1{font-size:16px;margin:0 0 4px}p{color:#666;margin:0 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 6px;text-align:start;vertical-align:top}th{background:#f2f0f7}td.n{text-align:end;white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><h1>${e(priceTitle())}</h1><p>${e(new Date().toLocaleDateString(lang==='he'?'he-IL':'ru-RU'))} · ${e(t('позиций'))}: ${R.length}</p><table><thead><tr>${H.map(h=>`<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr>${r.map((c,i)=>`<td${i>=5&&i<=7?' class="n"':''} dir="auto">${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);w.document.close()};
+$('pq').oninput=renderPrice;$('pSort').onchange=renderPrice;$('pGrp').onchange=renderPrice;$('pSup').onchange=renderPrice;
 $('priceFold').onclick=()=>{priceAllOpen=false;priceTog.clear();renderPrice()};
 $('priceOpen').onclick=()=>{priceAllOpen=true;priceTog.clear();renderPrice()};
 $('priceBody').onclick=e=>{
@@ -247,9 +261,10 @@ function renderSum(){
   $('sumBody').innerHTML=html;
   syncSel($('ckSum'),$('delSum'),sumIds);
   document.querySelectorAll('#sumTable th').forEach(th=>{if(!th.dataset.s)return;const on=th.dataset.s===sortK;on?th.setAttribute('aria-sort',sortDir>0?'ascending':'descending'):th.removeAttribute('aria-sort');th.querySelector('.ar').textContent=on?(sortDir>0?' ↑':' ↓'):''});
-  const miss=Object.values(items).filter(it=>!it.name_he||!it.name_en).length;
-  $('fillBtn').hidden=!miss;$('fillNote').textContent=miss?t('У {n} поз. не хватает названия на иврите или английском.',{n:miss}):'';
+  fillSync();
 }
+function fillSync(){const miss=Object.values(items).filter(it=>!it.name_he||!it.name_en).length;
+  if($('fillBtn').disabled)return;$('fillBtn').hidden=!miss||!isAdmin;$('fillNote').textContent=miss&&isAdmin?t('У {n} поз. не хватает названия на иврите или английском.',{n:miss}):''}
 document.querySelector('#sumTable thead').onclick=e=>{const th=e.target.closest('th');if(!th||!th.dataset.s)return;if(sortK===th.dataset.s)sortDir=-sortDir;else{sortK=th.dataset.s;sortDir=1}renderSum()};
 $('sumBody').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.ed)openEdit(b.dataset.ed)};
 $('sumBody').onchange=e=>onPick(e,$('ckSum'),$('delSum'),()=>sumIds);
@@ -277,7 +292,7 @@ $('fillBtn').onclick=async()=>{
         await saveItem({...it,name_he:it.name_he||String(r.name_he||''),name_en:it.name_en||String(r.name_en||''),grp:it.grp&&it.grp!=='Прочее'?it.grp:(GROUPS.includes(r.grp)?r.grp:'Прочее')})}
     }
   }catch(e){$('fillNote').textContent=t('Не удалось')+': '+e.message}
-  $('fillBtn').disabled=false;renderSum();
+  $('fillBtn').disabled=false;renderView();
 };
 
 /* ================= СОТРУДНИКИ ================= */

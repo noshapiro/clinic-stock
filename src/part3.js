@@ -93,6 +93,7 @@ function renderStock(){
   $('invBody').innerHTML=html;
   syncSel($('ckStock'),$('delStock'),stockIds);if(typeof syncMergeStock==='function')syncMergeStock();
   renderDupNote();
+  if(typeof fillSync==='function')fillSync();
 }
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;stockFilter=b.dataset.f;renderStock()};
 $('chips').onchange=e=>{if(e.target.id!=='grpSel')return;stockFilter=e.target.value||'all';renderStock()};

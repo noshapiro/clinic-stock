@@ -347,8 +347,8 @@ const HASH={home:'',stock:'#stock',intake:'#intake',price:'#mekhiron',count:'#co
 const ico=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${IC[k]}</svg>`;
 function buildNav(){
   const oc=orderList().length;
-  $('sideNav').innerHTML=VIEWS.filter(v=>!['team','check'].includes(v[0])||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}</button>`).join('');
-  $('moreList').innerHTML=VIEWS.filter(v=>!['home','stock','price'].includes(v[0])&&(!['team','check'].includes(v[0])||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}</button>`).join('');
+  $('sideNav').innerHTML=VIEWS.filter(v=>v[0]!=='sum').filter(v=>!['team','check'].includes(v[0])||isAdmin).map(([k,l])=>`<button data-go="${k}"${view===k?' aria-current="page"':''}>${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="cnt">${oc}</span>`:''}</button>`).join('');
+  $('moreList').innerHTML=VIEWS.filter(v=>v[0]!=='sum').filter(v=>!['home','stock','price'].includes(v[0])&&(!['team','check'].includes(v[0])||isAdmin)).map(([k,l])=>`<button class="opt" data-go="${k}">${ico(k)}<span>${esc(t(l))}</span>${k==='order'&&oc?`<span class="chip c-warn" style="margin-inline-start:auto">${oc}</span>`:''}</button>`).join('');
   document.querySelectorAll('.bnav [data-go]').forEach(b=>{const k=b.dataset.go;const cur=k===view||(k==='more'&&!['home','stock','price'].includes(view));cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('dotMore').hidden=!oc;
 }
@@ -366,7 +366,7 @@ function renderView(){
   buildNav();
   ({home:renderHome,stock:renderStock,intake:renderHist,price:renderPrice,count:renderCount,order:renderOrder,journal:renderJournal,sum:renderSum,check:renderCheck,team:loadTeam}[view]||renderHome)();
 }
-function viewFromHash(){const h=location.hash;const f=Object.entries(HASH).find(([k,v])=>v&&v===h);return h==='#summary'?'sum':f?f[0]:'home'}
+function viewFromHash(){const h=location.hash;const f=Object.entries(HASH).find(([k,v])=>v&&v===h);return h==='#summary'?'stock':f&&f[0]!=='sum'?f[0]:'home'}
 
 /* ================= ВХОД ================= */
 let mode='in';

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=94">
+<link rel="stylesheet" href="app.css?v=96">
 </head>
 <body>
 <!-- ================= ВХОД ================= -->
@@ -102,7 +102,9 @@
 <button class="p" data-newitem data-i>+ Добавить препарат</button>
 <button id="mergeStock" class="adm" disabled data-i>Объединить выбранные</button>
 <button id="delStock" class="danger adm" disabled data-i>Удалить выбранные</button>
+<button id="fillBtn" class="adm" hidden data-i>Заполнить иврит, английский и группы</button>
 </div>
+<p class="muted" id="fillNote"></p>
 <div id="dupNote" class="card" hidden style="padding:12px 16px;background:var(--amberbg);border-color:#f6d9a8;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="dupTxt" style="flex:1 1 220px"></span><button id="dupOpen" data-i>Посмотреть</button></div>
 <div class="pills" id="chips" role="group" aria-label="Группы"></div>
 <div class="card stockcard" id="stockCard">
@@ -161,11 +163,15 @@
 <div class="vhead"><div><h1 data-i>Мехирон</h1><p id="priceNote"></p></div></div>
 <div class="bar">
 <label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pq" type="search" data-ip="Поиск по названию" placeholder="Поиск по названию" aria-label="Поиск" autocomplete="off"></label>
-<select id="pSort" aria-label="Сортировка"><option value="name" data-i>По названию</option><option value="sup" data-i>По поставщику</option></select>
+<select id="pSort" aria-label="Сортировка"><option value="grp" data-i>По категориям</option><option value="name" data-i>По алфавиту</option><option value="sup" data-i>По поставщику</option></select>
+<select id="pGrp" aria-label="Категория"><option value="" data-i>Все категории</option></select>
+<select id="pSup" aria-label="Поставщик"><option value="" data-i>Все поставщики</option></select>
 <button class="p" data-newitem data-i>+ Добавить препарат</button>
 <button class="s adm" data-supmgr data-i>Поставщики</button>
-<button class="s" id="priceFold" data-i>Свернуть все</button>
-<button class="s" id="priceOpen" data-i>Развернуть все</button>
+<button class="s" id="pXls" data-i>⬇ Excel</button>
+<button class="s" id="pPrint" data-i>🖨 Печать</button>
+<button class="s" id="priceFold" hidden data-i>Свернуть все</button>
+<button class="s" id="priceOpen" hidden data-i>Развернуть все</button>
 <button id="mergePrice" class="adm" disabled data-i>Объединить</button>
 <button id="delPrice" class="danger adm" disabled data-i>Удалить выбранные</button>
 </div>
@@ -210,9 +216,7 @@
 <label class="search grow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6480" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sq" type="search" data-ip="Поиск на иврите, английском или русском" placeholder="Поиск" aria-label="Поиск" autocomplete="off"></label>
 <label class="chk"><input type="checkbox" id="byGroup" checked><span data-i>По группам</span></label>
 <button id="delSum" class="danger adm" disabled data-i>Удалить выбранные</button>
-<button id="fillBtn" data-i>Заполнить иврит, английский и группы</button>
 </div>
-<p class="muted" id="fillNote"></p>
 <div class="card scroll">
 <table class="tb stack" id="sumTable">
 <thead><tr>
@@ -390,13 +394,13 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="i18n-he.js?v=94"></script>
-<script src="app-core.js?v=94"></script>
-<script src="app-views.js?v=94"></script>
-<script src="app-more.js?v=94"></script>
-<script src="app-lists.js?v=94"></script>
-<script src="app-rounds.js?v=94"></script>
-<script src="app-fixes.js?v=94"></script>
-<script src="app-start.js?v=94"></script>
+<script src="i18n-he.js?v=96"></script>
+<script src="app-core.js?v=96"></script>
+<script src="app-views.js?v=96"></script>
+<script src="app-more.js?v=96"></script>
+<script src="app-lists.js?v=96"></script>
+<script src="app-rounds.js?v=96"></script>
+<script src="app-fixes.js?v=96"></script>
+<script src="app-start.js?v=96"></script>
 </body>
 </html>
