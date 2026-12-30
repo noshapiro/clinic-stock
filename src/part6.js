@@ -81,7 +81,7 @@ function renderRndBox(){
     ${miss.length?`<div class="rb-miss"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px">${esc(t('В списках {n} позиций, которых нет на складе',{n:miss.length}))}</span><button class="s" data-rmiss>${esc(t(rndMissOpen?'Скрыть':'Посмотреть и добавить'))}</button></div>
       ${rndMissOpen?`<div class="rb-ml">${miss.map(r=>`<label><input type="checkbox" checked data-mi="${esc(r.en)}"> <span dir="auto">${esc(r.he)}</span> <span class="muted">· ${esc(r.en)} · ${esc(t(r.grp))}</span></label>`).join('')}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="p" data-raddm>${esc(t('Добавить в склад с остатком 0'))}</button></div>`:''}</div>`:''}
-    ${hist.length?`<details class="rb-hist"><summary>${esc(t('История обходов'))} (${hist.length})</summary>${hist.map(h=>`<div class="rb-hr"><span style="flex:1 1 200px"><b>${esc(t(h.title||''))}</b> · ${esc(fmtD(String(h.done_at).slice(0,10)))} ${esc(String(h.done_at).slice(11,16))}<span class="muted small"> · ${esc(h.by_email||'')} · ✓ ${h.stats?.ok||0} · ↓ ${h.stats?.low||0}</span></span><button class="s" data-rrec="${esc(h.id)}">${esc(t('Сверить со складом'))}</button><button class="s" data-rpr="${esc(h.id)}">${esc(t('PDF / печать'))}</button></div>`).join('')}</details>`:''}
+    ${hist.length?`<details class="rb-hist"><summary>${esc(t('История обходов'))} (${hist.length})</summary>${hist.map(h=>`<div class="rb-hr"><span style="flex:1 1 200px"><b>${esc(t(h.title||''))}</b> · ${esc(fmtD(String(h.done_at).slice(0,10)))} ${esc(String(h.done_at).slice(11,16))}<span class="muted small"> · ${esc(h.by_email||'')} · ✓ ${h.stats?.ok||0} · ↓ ${h.stats?.low||0}</span></span><button class="s" data-rrec="${esc(h.id)}">${esc(t('Обновить склад'))}</button><button class="s" data-rpr="${esc(h.id)}">${esc(t('PDF / печать'))}</button></div>`).join('')}</details>`:''}
     ${rndHistErr&&isAdmin?`<div class="muted small" style="padding:0 16px 14px">${esc(t('Чтобы обходы сохранялись с датой, нужно один раз обновить базу (SQL в репозитории: db/update-v3.sql).'))}</div>`:''}
   </div>`;
 }
@@ -191,6 +191,7 @@ async function finishRound(btn){
     if(error)pendSet([...pendGet(),rec]);
     rndDone={...rec,id:data&&data.id};
     rnd=null;saveRnd();rndHist=null;
+    if(!error&&data&&data.id)setTimeout(()=>openRecon(data.id),600);
     toast(error?t('Обход завершён. В историю он попадёт сам, как только база будет обновлена'):t('Обход сохранён'),{err:!!error,acts:[{label:t('PDF / печать'),fn:()=>printRound(null,rndDone)}]});
     await loadAll();
   }catch(e){fail('Не удалось сохранить',e);btn.disabled=false}
@@ -234,12 +235,19 @@ async function openRecon(id){
   if(error){fail('Не удалось',error);return}
   recRec=data;recAll=false;renderRecon();$('recDlg').hidden=false;
 }
+const canCreate=x=>!x.main&&!x.m.length&&x.def&&!x.def.ns;
+async function recCreate(x){
+  const r=x.r,d=x.def;
+  const {data,error}=await sb.from('items').insert({name:d.he,name_he:d.he,name_en:d.en,grp:d.grp,unit:isPkU(r.u)?'уп.':'',per_pack:1,qty:0,min_packs:0,updated_by:me}).select('id').single();
+  if(error)throw error;
+  await loadAll();if(r.v)await move(data.id,r.v,'count','',t('Сверка обхода')+': '+t(recRec.title||''));
+}
 function renderRecon(){
   const rows=(recRec.rows||[]).filter(r=>r.v!=null);
   const info=rows.map(r=>({r,...recInfo(r)}));
-  const bad=info.filter(x=>!x.ok),auto=bad.filter(x=>x.main);
+  const bad=info.filter(x=>!x.ok),auto=bad.filter(x=>x.main||canCreate(x));
   $('recSum').innerHTML=esc(t('{a} позиций с количеством · {b} совпадают со складом · {c} нужно поправить',{a:rows.length,b:rows.length-bad.length,c:bad.length}));
-  $('recAuto').hidden=!auto.length;$('recAuto').textContent=t('Исправить автоматически ({n})',{n:auto.length});
+  $('recAuto').hidden=!auto.length;$('recAuto').textContent=t('Обновить склад ({n})',{n:auto.length});
   $('recAllT').setAttribute('aria-pressed',recAll);
   const list=recAll?info:bad;
   $('recList').innerHTML=list.length?list.map((x,i)=>{
@@ -248,31 +256,35 @@ function renderRecon(){
       <div class="rr-h"><div style="min-width:0"><b dir="auto">${esc(r.he)}</b> <span class="muted">· ${esc(r.en)}</span></div><span class="chip ${x.ok?'c-ok':'c-amber'}">${esc(t('в обходе'))}: ${esc(fmtN(r.v)+' '+(r.u||''))}</span></div>
       ${x.ok?`<div class="small muted">✓ ${esc(t('на складе совпадает'))}</div>`:
       cands.length?`<div class="rr-c">${cands.map((it,j)=>`<label class="chk small"><input type="radio" name="rk${k}" value="${esc(it.id)}"${(x.main?it===x.main:j===0)?' checked':''}> <span dir="auto">${esc(heOf(it)||it.name)}</span> <span class="muted">· ${esc(enOf(it)||'')} · ${esc(t('сейчас'))} ${esc(qtyTxt(it,false))}${fromList(it)?' · '+esc(t('добавлена из списка')):''}</span></label>`).join('')}</div>
-        <div class="acts" style="margin-top:6px"><button class="p" data-rap="${k}">${esc(cands.length>1&&isAdmin?t('Объединить и записать'):t('Записать на склад'))}</button>${cands.length>1&&!isAdmin?`<span class="small muted">${esc(t('объединить дубли может администратор'))}</span>`:''}</div>`
-      :`<div class="small amb">${esc(t('Нет такой позиции на складе'))} — <button class="astext" data-rpk="${k}">${esc(t('выбрать позицию'))}</button></div>`}
+        <div class="acts" style="margin-top:6px"><button class="p" data-rap="${k}">${esc(cands.some(fromList)&&isAdmin?t('Объединить и записать'):t('Записать в выбранную'))}</button>${cands.length>1&&!cands.some(fromList)?`<span class="small muted">${esc(t('Строка подходит к нескольким позициям — выберите, к какой относится количество'))}</span>`:''}</div>`
+      :`<div class="small amb">${esc(t('Нет такой позиции на складе'))}${canCreate(x)?' — '+esc(t('будет добавлена на склад и в мехирон')):''} · <button class="astext" data-rpk="${k}">${esc(t('или выбрать существующую'))}</button></div>${canCreate(x)?`<div class="acts" style="margin-top:6px"><button class="p" data-rnew="${k}">${esc(t('Добавить на склад'))}</button></div>`:''}`}
     </div>`}).join(''):`<div class="empty">${esc(t('Всё совпадает со складом'))}</div>`;
   recInfoCache=info;
 }
 let recInfoCache=[];
 async function recApply(x,keepId){
   const r=x.r;let keep=items[keepId];if(!keep)return;
-  if(isAdmin){for(const it of x.m){if(it.id!==keepId&&items[it.id]){await mergePair(keepId,it.id);}}keep=items[keepId]}
+  /* объединяем только дубли, которые приложение само добавило из списка; настоящие разные позиции не трогаем */
+  if(isAdmin){for(const it of x.m){if(it.id!==keepId&&items[it.id]&&fromList(it)){await mergePair(keepId,it.id);}}keep=items[keepId]}
   const want=recTarget(keep,r),d=r2(want-keep.qty);
   if(d)await move(keepId,d,'count','',t('Сверка обхода')+': '+t(recRec.title||''));
 }
 $('recList').addEventListener('click',async e=>{
   const ap=e.target.closest('[data-rap]'),pk=e.target.closest('[data-rpk]');
   if(pk){const x=recInfoCache[+pk.dataset.rpk];$('recDlg').hidden=true;openPick('','recon',{});$('pickDlg').dataset.rec=String(+pk.dataset.rpk);$('pickCode').textContent=t('Записать')+': '+x.r.he+' — '+fmtN(x.r.v)+' '+(x.r.u||'');return}
+  const nw=e.target.closest('[data-rnew]');
+  if(nw){nw.disabled=true;try{await recCreate(recInfoCache[+nw.dataset.rnew]);renderRecon();toast(t('Добавлено на склад'))}catch(err){fail('Не удалось',err);nw.disabled=false}return}
   if(!ap)return;const k=+ap.dataset.rap,x=recInfoCache[k];
   const sel=($('recList').querySelector(`input[name=rk${k}]:checked`)||{}).value;if(!sel)return;
   ap.disabled=true;
   try{await recApply(x,sel);await loadAll();renderRecon();toast(t('Записано на склад'))}catch(err){fail('Не удалось',err);ap.disabled=false}
 });
 $('recAuto').onclick=async()=>{
-  const auto=recInfoCache.filter(x=>!x.ok&&x.main);if(!auto.length)return;
-  if(!confirm(t('Записать количества из обхода на склад для {n} позиций?',{n:auto.length})))return;
+  const auto=recInfoCache.filter(x=>!x.ok&&(x.main||canCreate(x)));if(!auto.length)return;
+  const nNew=auto.filter(canCreate).length;
+  if(!confirm(t('Обновить склад по обходу: {a} позиций получат количество из обхода, {b} новых будут добавлены на склад и в мехирон. Позиции без количества не меняются.',{a:auto.length-nNew,b:nNew})))return;
   $('recAuto').disabled=true;let n=0;
-  try{for(const x of auto){await recApply(x,x.main.id);n++}}catch(err){fail('Не удалось',err)}
+  try{for(const x of auto){if(canCreate(x))await recCreate(x);else await recApply(x,x.main.id);n++}}catch(err){fail('Не удалось',err)}
   $('recAuto').disabled=false;await loadAll();renderRecon();toast(t('Исправлено: {n}',{n}));
 };
 $('recAllT').onclick=()=>{recAll=!recAll;renderRecon()};
