@@ -223,12 +223,38 @@ async function printRound(id,rec){
 let recRec=null,recAll=false;
 const rowDef=r=>{for(const L of ROUNDS)for(const S of L.secs)for(const x of S.rows)if(x.en===r.en&&x.he===r.he)return x;return null};
 const isPkU=u=>['уп.','уп','אר׳',"אר'"].includes(String(u||'').trim());
-function recTarget(it,r){return it.per_pack>1&&isPkU(r.u)?r.v*it.per_pack:r.v}
+/* сколько записать на склад: упаковки → штуки; мешки корма → кг/г по весу из названия */
+const WEIGHT_RE=/(\d+(?:[.,]\d+)?)\s*(kg|кг|ק\s*["״']?\s*ג|g\b|גרם|гр?\b)/i;
+function recTarget(it,r){
+  const u=normUnit(it.unit),ru=normUnit(r.u);
+  if((u==='кг'||u==='г')&&ru!=='кг'&&ru!=='г'&&(+it.per_pack||1)<=1){
+    const m=String([it.name_en,it.name_he,it.name].join(' ')).match(WEIGHT_RE);
+    if(m){const w=num(m[1]),wu=/^(kg|кг|ק)/i.test(m[2])?'кг':'г';if(w)return r2(r.v*(wu===u?w:wu==='кг'?w*1000:w/1000))}
+  }
+  /* «шт» в строке обхода без точной позиции = упаковки/коробки, как их считали на полке */
+  return it.per_pack>1&&(isPkU(r.u)||ru==='шт')?r.v*it.per_pack:r.v;
+}
+/* из нескольких похожих оставляем те, где совпадают все числа строки (вес, дозировка) */
+function narrow(m,def){
+  if(m.length<2||!def)return m;
+  const nums=(String(def.en).match(/\d+(?:[.,]\d+)?/g)||[]).map(n=>n.replace(',','.'));
+  if(!nums.length)return m;
+  const f=m.filter(it=>{const s=itemText(it).replace(/(\d),(\d)/g,'$1.$2');return nums.every(n=>new RegExp(RX_NUM(n.replace('.','\\.'))).test(s))});
+  return f.length?f:m;
+}
 function recInfo(r){
-  const def=rowDef(r);const m=def&&!def.ns?rowMatches(def):[];
-  const main=mainOf(m);
-  const ok=main&&m.length===1&&r2(recTarget(main,r)-main.qty)===0;
+  const def=rowDef(r);
+  /* строки старых обходов, которых уже нет в списке (например «NexGard Combo» до разделения по весу): ищем по словам названия */
+  const words=String(r.en||'').toLowerCase().split(/[^a-z\u0590-\u05ff]+/).filter(w=>w.length>2&&!['cat','dog','kg','mg','ml'].includes(w));
+  const m=def?(!def.ns?narrow(rowMatches(def),def):[]):(words.length?Object.values(items).filter(it=>{const s=itemText(it);return words.every(w=>s.includes(w))}):[]);
+  const main=r.done&&items[r.done]?items[r.done]:mainOf(m);
+  const ok=!!r.done||(main&&m.length===1&&r2(recTarget(main,r)-main.qty)===0);
   return {def,m,main,ok};
+}
+async function recMarkDone(r,id){
+  r.done=id;
+  const {error}=await sb.from('count_rounds').update({rows:recRec.rows}).eq('id',recRec.id);
+  if(error)console.warn('recMarkDone',error);
 }
 async function openRecon(id){
   const {data,error}=await sb.from('count_rounds').select('*').eq('id',id).single();
@@ -241,6 +267,7 @@ async function recCreate(x){
   const {data,error}=await sb.from('items').insert({name:d.he,name_he:d.he,name_en:d.en,grp:d.grp,unit:isPkU(r.u)?'уп.':'',per_pack:1,qty:0,min_packs:0,updated_by:me}).select('id').single();
   if(error)throw error;
   await loadAll();if(r.v)await move(data.id,r.v,'count','',t('Сверка обхода')+': '+t(recRec.title||''));
+  await recMarkDone(r,data.id);
 }
 function renderRecon(){
   const rows=(recRec.rows||[]).filter(r=>r.v!=null);
@@ -254,7 +281,7 @@ function renderRecon(){
     const r=x.r,k=info.indexOf(x),cands=x.m.length?x.m:[];
     return `<div class="recrow ${x.ok?'ok':''}" data-ri="${k}">
       <div class="rr-h"><div style="min-width:0"><b dir="auto">${esc(r.he)}</b> <span class="muted">· ${esc(r.en)}</span></div><span class="chip ${x.ok?'c-ok':'c-amber'}">${esc(t('в обходе'))}: ${esc(fmtN(r.v)+' '+(r.u||''))}</span></div>
-      ${x.ok?`<div class="small muted">✓ ${esc(t('на складе совпадает'))}</div>`:
+      ${x.ok?`<div class="small muted">✓ ${esc(r.done&&items[r.done]?t('записано в «{n}» — сейчас {q}',{n:heOf(items[r.done])||items[r.done].name,q:qtyTxt(items[r.done],false)}):t('на складе совпадает'))}</div>`:
       cands.length?`<div class="rr-c">${cands.map((it,j)=>`<label class="chk small"><input type="radio" name="rk${k}" value="${esc(it.id)}"${(x.main?it===x.main:j===0)?' checked':''}> <span dir="auto">${esc(heOf(it)||it.name)}</span> <span class="muted">· ${esc(enOf(it)||'')} · ${esc(t('сейчас'))} ${esc(qtyTxt(it,false))}${fromList(it)?' · '+esc(t('добавлена из списка')):''}</span></label>`).join('')}</div>
         <div class="acts" style="margin-top:6px"><button class="p" data-rap="${k}">${esc(cands.some(fromList)&&isAdmin?t('Объединить и записать'):t('Записать в выбранную'))}</button>${cands.length>1&&!cands.some(fromList)?`<span class="small muted">${esc(t('Строка подходит к нескольким позициям — выберите, к какой относится количество'))}</span>`:''}</div>`
       :`<div class="small amb">${esc(t('Нет такой позиции на складе'))}${canCreate(x)?' — '+esc(t('будет добавлена на склад и в мехирон')):''} · <button class="astext" data-rpk="${k}">${esc(t('или выбрать существующую'))}</button></div>${canCreate(x)?`<div class="acts" style="margin-top:6px"><button class="p" data-rnew="${k}">${esc(t('Добавить на склад'))}</button></div>`:''}`}
@@ -268,6 +295,7 @@ async function recApply(x,keepId){
   if(isAdmin){for(const it of x.m){if(it.id!==keepId&&items[it.id]&&fromList(it)){await mergePair(keepId,it.id);}}keep=items[keepId]}
   const want=recTarget(keep,r),d=r2(want-keep.qty);
   if(d)await move(keepId,d,'count','',t('Сверка обхода')+': '+t(recRec.title||''));
+  await recMarkDone(r,keepId);
 }
 $('recList').addEventListener('click',async e=>{
   const ap=e.target.closest('[data-rap]'),pk=e.target.closest('[data-rpk]');
@@ -288,4 +316,19 @@ $('recAuto').onclick=async()=>{
   $('recAuto').disabled=false;await loadAll();renderRecon();toast(t('Исправлено: {n}',{n}));
 };
 $('recAllT').onclick=()=>{recAll=!recAll;renderRecon()};
+/* откат: всё, что записала сверка, возвращается как было (повторный откат ничего не сломает) */
+$('recUndo').onclick=async()=>{
+  const {data,error}=await sb.from('movements').select('item_id,delta,note').or('note.ilike.Сверка обхода%,note.ilike.Откат сверки%').limit(5000);
+  if(error){fail('Не удалось',error);return}
+  const net={};(data||[]).forEach(m=>{if(m.item_id)net[m.item_id]=r2((net[m.item_id]||0)+ +m.delta)});
+  const ids=Object.keys(net).filter(id=>net[id]&&items[id]);
+  if(!ids.length){toast(t('Откатывать нечего'));return}
+  if(!confirm(t('Вернуть остатки {n} позиций к тому, что было до сверки?',{n:ids.length})))return;
+  $('recUndo').disabled=true;
+  try{for(const id of ids)await move(id,-net[id],'adjust','',t('Откат сверки'));
+    (recRec.rows||[]).forEach(r=>{delete r.done});await sb.from('count_rounds').update({rows:recRec.rows}).eq('id',recRec.id);
+    await loadAll();renderRecon();toast(t('Откат сделан: {n} позиций',{n:ids.length}))}
+  catch(err){fail('Не удалось',err)}
+  $('recUndo').disabled=false;
+};
 $('recClose').onclick=()=>{$('recDlg').hidden=true};
