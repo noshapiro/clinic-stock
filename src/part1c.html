@@ -101,6 +101,14 @@ body.scanning #toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
   <div class="acts"><button id="reasonClose" data-i>Закрыть</button></div>
 </div></div>
 
+<div class="dlgw" id="qeDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="qeT" style="max-width:440px">
+  <h3 id="qeT" dir="auto"></h3>
+  <p class="muted small" id="qeNow"></p>
+  <div style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="qeN" type="number" inputmode="decimal" min="0" step="any" placeholder="0" style="flex:1 1 0;width:auto;font-size:20px;min-width:80px"><select id="qeU" style="flex:0 1 auto;width:auto;max-width:55%"></select></div>
+  <div id="qeRnd" class="small" style="margin:4px 0 10px"></div>
+  <p class="small amb" id="qeMsg"></p>
+  <div class="acts" style="flex-wrap:wrap"><button id="qeClose" data-i>Отмена</button><button id="qeSub" data-i>− Списать</button><button id="qeAdd" data-i>+ Добавить</button><button class="p" id="qeSet" data-i>Установить остаток</button></div>
+</div></div>
 <div class="dlgw" id="pfDlg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="pfT" style="max-width:420px">
   <h3 id="pfT" data-i>Мой профиль</h3>
   <div style="display:flex;gap:16px;align-items:center;margin:8px 0 14px"><div id="pfAva"></div>
