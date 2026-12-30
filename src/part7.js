@@ -18,7 +18,7 @@ const rowUnit=r=>{if(r.grp!=='Корма')return '';const m=String(r.en+' '+r.he
 const hasHe=s=>/[\u0590-\u05FF]/.test(s||''),hasLat=s=>/[A-Za-z]/.test(s||'');
 
 function checkIssues(){
-  const all=Object.values(items),st=all.filter(inStock);
+  const all=Object.values(items).filter(inStock),st=all;
   const S={dup:[],names:[],grp:[],units:[],price:[],sup:[],lists:[],miss:[],qty:[]};
   /* дубли: похожие названия и позиции, добавленные из списка обхода рядом с настоящими */
   findDupes().forEach(([a,b])=>S.dup.push({its:[a,b],txt:t('Похожие названия — возможно, одна и та же позиция'),fix:isAdmin?{l:t('Открыть дубли'),f:()=>{renderDupList();$('dupDlg').hidden=false}}:null}));

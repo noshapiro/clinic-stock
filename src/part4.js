@@ -142,7 +142,7 @@ function renderPrice(){
     const en=enOf(it);
     return `<tr data-id="${esc(it.id)}" draggable="true" class="dragrow">
       <td class="ck adm"><input type="checkbox" data-ck="${esc(it.id)}"${picked.has(it.id)?' checked':''} aria-label="${esc(t('Выбрать'))}"></td>
-      <td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button></td>
+      <td><button class="astext" data-open="${esc(it.id)}">${esc(nm(it))}</button>${isTier(it)?` <span class="chip" style="font-size:11px" title="${esc(t('Строка цены — не складская позиция'))}">₪ ${esc(t('цена'))}</span>`:''}</td>
       <td>${en?esc(en):'<span class="miss">—</span>'}${bySup?`<div class="muted small"><b>${esc(it.supplier?canonSup(it.supplier):t('без поставщика'))}</b></div>`:''}</td>
       <td class="n"><input data-k="buy_price" inputmode="decimal" value="${it.buy_price??''}" placeholder="${esc(t('из накладной'))}" aria-label="${esc(t('Закупка, ₪'))}"></td>
       <td class="n"><input data-k="sell_price" inputmode="decimal" value="${it.sell_price??''}" placeholder="${esc(t('вручную'))}" aria-label="${esc(t('Пациенту за уп., ₪'))}"${isAdmin?'':' disabled'}></td>

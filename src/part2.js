@@ -109,6 +109,13 @@ async function loadAll(){
   $('v2err').textContent=bt.error?'('+(bt.error.code?bt.error.code+': ':'')+bt.error.message+')':'';
   if(typeof loadBinds==='function')await loadBinds();
   /* разовые переносы по просьбе: выполняются один раз и помечаются в базе */
+  if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_alizin){
+    try{const al=Object.values(items).filter(it=>/alizin|אליזין|ализин/i.test([it.name,it.name_he,it.name_en].join(' ')));
+      let vial=al.find(it=>/10 ?(ml|мл|מ"ל)/i.test(it.name_en||'')&&/vial|флакон|בקבוקון/i.test([it.name_en,it.name_he].join(' ')));
+      if(!vial){const {data,error}=await sb.from('items').insert({name:'אליזין זריקה בקבוקון 10 מ"ל',name_he:'אליזין זריקה בקבוקון 10 מ"ל',name_en:'Alizin, injection, vial 10 ml',grp:'Инъекции',unit:'флак.',per_pack:1,qty:0,min_packs:0,updated_by:me}).select('*');if(error)throw error;vial=fix(data[0]);items[vial.id]=vial}
+      const tiers=new Set([...(BINDS.__tiers||[]),...al.filter(it=>it.id!==vial.id).map(it=>it.id)]);
+      await metaSave({__tiers:[...tiers],'אליזין|Alizin':vial.id,__mig_alizin:new Date().toISOString()});TIERS=tiers;
+    }catch(e){console.warn(e)}}
   if(isAdmin&&typeof metaSave==='function'&&!BINDS.__mig_advocate){
     const adv=Object.values(items).filter(it=>/advocate|אד[ו]?וו?קאט|אדבוקט|адвокат/i.test([it.name,it.name_he,it.name_en].join(' ')));
     try{for(const it of adv){const p={};if(it.supplier!==VETMARKET)p.supplier=VETMARKET;if(it.grp!==FLEA)p.grp=FLEA;if(Object.keys(p).length){const {error}=await sb.from('items').update(p).eq('id',it.id);if(error)throw error;Object.assign(it,p)}}
@@ -207,7 +214,10 @@ $('undoBtn').onclick=()=>doUndo();
 const packsOf=it=>{const w=bagW(it);if(w)return r2(it.qty/w);return it.per_pack>0?it.qty/it.per_pack:it.qty};
 const isLow=it=>it.min_packs>0&&packsOf(it)<it.min_packs;
 /* единый список: склад, мехирон, сводная и обход показывают все позиции, даже с остатком 0 */
-const inStock=it=>!!it;
+/* «только мехирон»: строки цен (например, цена по дозе) — не складские позиции */
+let TIERS=new Set();
+const isTier=it=>!!it&&TIERS.has(it.id);
+const inStock=it=>!!it&&!isTier(it);
 const noOrder=it=>it.order_qty===0;
 const bOf=id=>batches.filter(b=>b.item_id===id&&+b.qty>0).sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||String(a.created_at).localeCompare(String(b.created_at)));
 function nearExp(it){const bs=bOf(it.id).filter(b=>b.expiry);return bs.length?bs[0].expiry:(it.qty>0?it.expiry:null)||null}

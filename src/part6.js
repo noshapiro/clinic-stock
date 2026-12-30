@@ -17,6 +17,7 @@ async function loadBinds(){
   const {data,error}=await sb.from('count_rounds').select('id,marks,kind').eq('kind','bind').limit(1);if(error)return;
   const r=(data||[])[0];bindRowId=r?r.id:null;BINDS=r&&r.marks||{};
   /* отклонённые подсказки — общие для всех устройств */
+  TIERS=new Set(BINDS.__tiers||[]);
   try{(BINDS.__chkIgn||[]).forEach(k=>chkIgn.add(k));(BINDS.__fxRej||[]).forEach(k=>fxRej.add(k));
     if(chkIgn.size>(BINDS.__chkIgn||[]).length||fxRej.size>(BINDS.__fxRej||[]).length)metaSave({__chkIgn:[...chkIgn],__fxRej:[...fxRej]}).catch(()=>{})}catch(_){}
 }
@@ -35,7 +36,7 @@ async function bindRow(r,id){
 function rowMatches(r){
   const b=boundOf(r);if(b)return [b];
   const rx=rowRx(r.kw);
-  const m=Object.values(items).filter(it=>{const s=itemText(it);return rx.every(p=>p.re.test(s)!==p.neg)});
+  const m=Object.values(items).filter(it=>!isTier(it)).filter(it=>{const s=itemText(it);return rx.every(p=>p.re.test(s)!==p.neg)});
   if(m.length>1){const orig=m.filter(it=>!fromList(it));if(orig.length===1)return [orig[0],...m.filter(it=>it!==orig[0])]}
   return m;
 }
