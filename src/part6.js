@@ -5,7 +5,7 @@ function rowRx(kw){
   if(rxCache[kw])return rxCache[kw];
   return rxCache[kw]=kw.split(' & ').map(p=>{const neg=p[0]==='!';const src=(neg?p.slice(1):p).replace(/@([\d.,\[\]]+)/g,(_,n)=>RX_NUM(n));return {neg,re:new RegExp(src,'i')}});
 }
-const itemText=it=>norm([it.name,it.name_he,it.name_en].join(' | '));
+const itemText=it=>it._txt||(it._txt=norm([it.name,it.name_he,it.name_en].join(' | ')));
 /* позиция, которую приложение само добавило из списка обхода (кнопка «добавить недостающие») */
 const LIST_KEYS=new Set();ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>LIST_KEYS.add(r.he+'|'+r.en))));
 const fromList=it=>it.name===it.name_he&&LIST_KEYS.has((it.name_he||'')+'|'+(it.name_en||''));
@@ -27,15 +27,21 @@ async function metaSave(patch){
   const next={...BINDS,...patch};
   if(bindRowId){const {error}=await sb.from('count_rounds').update({marks:next}).eq('id',bindRowId);if(error)throw error}
   else{const now=new Date().toISOString();const {data,error}=await sb.from('count_rounds').insert({kind:'bind',title:'Привязки строк списков',status:'meta',marks:next,by_email:me,done_at:now,started_at:now,rows:[],stats:{}}).select('id');if(error)throw error;bindRowId=data&&data[0]?data[0].id:null}
-  BINDS=next;
+  BINDS=next;bumpGen();
 }
 async function bindRow(r,id){
   const next={...BINDS,[bKey(r)]:id};
   if(bindRowId){const {error}=await sb.from('count_rounds').update({marks:next}).eq('id',bindRowId);if(error)throw error}
   else{const now=new Date().toISOString();const {data,error}=await sb.from('count_rounds').insert({kind:'bind',title:'Привязки строк списков',status:'meta',marks:next,by_email:me,done_at:now,started_at:now,rows:[],stats:{}}).select('id');if(error)throw error;bindRowId=data&&data[0]?data[0].id:null}
-  BINDS=next;calcListed();
+  BINDS=next;bumpGen();calcListed();
 }
+let rmGen=-1,rmCache=new Map();
 function rowMatches(r){
+  if(rmGen!==GEN){rmGen=GEN;rmCache=new Map()}
+  const ck=r.he+'|'+r.en+'|'+r.kw;if(rmCache.has(ck))return rmCache.get(ck);
+  const res=rowMatches0(r);rmCache.set(ck,res);return res;
+}
+function rowMatches0(r){
   const b=boundOf(r);if(b)return [b];
   const rx=rowRx(r.kw);
   const m=Object.values(items).filter(it=>!isTier(it)).filter(it=>{const s=itemText(it);return rx.every(p=>p.re.test(s)!==p.neg)});

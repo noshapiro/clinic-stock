@@ -88,10 +88,16 @@ const fixUnit=it=>{let u=normUnit(it.unit);
   if((u==='кг'||u==='г')&&(+it.per_pack||1)<=1&&!isFood(it)&&it.grp!=='Корма')u='уп.';
   return u!==(it.unit||'')?{unit:u,_unitFix:true}:{}};
 const fix=it=>({...it,...fixUnit(it),...(it.grp!=='Корма'&&it.species!=='-'&&isFood(it)?{grp:'Корма',_grpFix:true}:isFlea(it)&&it.grp!==FLEA?{grp:FLEA,_grpFix:true}:{}),qty:+it.qty||0,per_pack:+it.per_pack||1,min_packs:+it.min_packs||0,buy_price:money(it.buy_price),sell_price:money(it.sell_price),...('sell_unit' in it?{sell_unit:money(it.sell_unit)}:{}),barcode:it.barcode||'',supplier:it.supplier||'',order_qty:it.order_qty==null?null:+it.order_qty});
+/* поколение данных: кэши сопоставления и дублей сбрасываются, когда меняются позиции */
+let GEN=0;const bumpGen=()=>{GEN++};
+let loadBusy=false,loadAgain=false;
 async function loadAll(){
+  if(loadBusy){loadAgain=true;return}loadBusy=true;try{await loadAll0()}finally{loadBusy=false;if(loadAgain){loadAgain=false;setTimeout(loadAll,50)}}
+}
+async function loadAll0(){
   const [a,b]=await Promise.all([sb.from('items').select('*'),sb.from('receipts').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(300)]);
   if(a.error){$('invBody').innerHTML=`<div class="empty err">${esc(t('Ошибка загрузки'))}: ${esc(a.error.message)}</div>`;return}
-  items={};for(const it of a.data)items[it.id]=fix(it);
+  items={};for(const it of a.data)items[it.id]=fix(it);bumpGen();
   const gfix={};Object.values(items).filter(it=>it._grpFix).forEach(it=>(gfix[it.grp]=gfix[it.grp]||[]).push(it.id));
   const ufix={};Object.values(items).filter(it=>it._unitFix).forEach(it=>(ufix[it.unit]=ufix[it.unit]||[]).push(it.id));
   Object.entries(ufix).forEach(([u,ids])=>sb.from('items').update({unit:u}).in('id',ids).then(({error})=>{if(!error)ids.forEach(id=>{if(items[id])delete items[id]._unitFix})}));
@@ -163,7 +169,7 @@ async function normSuppliers(){
   if(Object.keys(fix).length)renderView();
 }
 let reloadT=null;
-const reload=()=>{clearTimeout(reloadT);reloadT=setTimeout(loadAll,400)};
+const reload=()=>{clearTimeout(reloadT);reloadT=setTimeout(loadAll,700)};
 function subscribe(){
   if(channel)return;
   channel=sb.channel('stock');
@@ -192,7 +198,7 @@ async function saveItem(it){
 }
 async function setField(id,patch){
   const {error}=await sb.from('items').update({...patch,updated_at:new Date().toISOString(),updated_by:me}).eq('id',id);
-  if(error)throw error;Object.assign(items[id],patch);
+  if(error)throw error;Object.assign(items[id],patch);delete items[id]._txt;delete items[id]._fold;bumpGen();
 }
 async function move(id,delta,kind,reason,note){
   if(!hasV2){const {error}=await sb.rpc('adjust_qty',{item:id,delta});if(error)throw error;return}

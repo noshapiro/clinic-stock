@@ -24,8 +24,31 @@ function renderHome(){
   $('jrHome').innerHTML=hasV2?(moves.slice(0,6).map(jRow).join('')||`<div class="empty">${esc(t('Пока пусто'))}</div>`):`<div class="empty">${esc(t('Журнал заработает после обновления базы'))}</div>`;
 }
 const mq=$('mq'),gq=$('gq');
+/* подсказки при вводе: список подходящих препаратов, выбор открывает карточку */
+function acFind(q){q=norm(q);if(q.length<2)return [];const out=[];
+  for(const it of Object.values(items)){if(isTier(it))continue;const hs=[heOf(it),enOf(it),it.name].map(norm),bc=it.barcode&&it.barcode===q;
+    let sc=bc?0:hs.some(h=>h.startsWith(q))?1:hs.some(h=>h.split(/[\s,·\-\/]+/).some(w=>w.startsWith(q)))?2:hs.some(h=>h.includes(q))?3:9;if(sc<9)out.push([sc,it])}
+  return out.sort((a,b)=>a[0]-b[0]||byNameU(a[1],b[1])).slice(0,10).map(x=>x[1])}
+function acBox(inp){let b=inp._ac;if(!b){b=document.createElement('div');b.className='acbox';b.setAttribute('role','listbox');inp.closest('label').appendChild(b);inp._ac=b}return b}
+function acShow(inp){const b=acBox(inp),list=acFind(inp.value);inp._acSel=-1;
+  if(!list.length){b.hidden=true;b.innerHTML='';return}
+  b.innerHTML=list.map((it,i)=>`<button type="button" class="acit" data-acid="${esc(it.id)}" role="option"><span class="acn"><b dir="auto">${esc(heOf(it)||it.name)}</b>${enOf(it)?`<span class="muted small" dir="ltr">${esc(enOf(it))}</span>`:''}</span><span class="small muted">${esc(gL(it.grp))} · ${qtyTxt(it,false)}</span></button>`).join('');b.hidden=false}
+function acHide(inp){if(inp._ac){inp._ac.hidden=true}}
 [mq,gq].forEach(inp=>{
-  inp.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const v=inp.value.trim();if(!v)return;
+  inp.setAttribute('autocomplete','off');
+  inp.addEventListener('input',()=>acShow(inp));
+  inp.addEventListener('focus',()=>{if(inp.value.trim().length>=2)acShow(inp)});
+  inp.addEventListener('blur',()=>setTimeout(()=>acHide(inp),180));
+  inp.addEventListener('keydown',e=>{const b=inp._ac,opts=b&&!b.hidden?[...b.querySelectorAll('.acit')]:[];
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&opts.length){e.preventDefault();inp._acSel=(inp._acSel+(e.key==='ArrowDown'?1:-1)+opts.length)%opts.length;opts.forEach((o,i)=>o.classList.toggle('on',i===inp._acSel));opts[inp._acSel].scrollIntoView({block:'nearest'});return}
+    if(e.key==='Escape'){acHide(inp);return}
+    if(e.key==='Enter'&&opts.length&&inp._acSel>=0){e.preventDefault();const id=opts[inp._acSel].dataset.acid;inp.value='';acHide(inp);openItem(id);return}
+  });
+  inp.addEventListener('mousedown',()=>{});
+});
+document.addEventListener('mousedown',e=>{const o=e.target.closest('.acit');if(!o)return;e.preventDefault();const inp=o.closest('label').querySelector('input');inp.value='';acHide(inp);openItem(o.dataset.acid)});
+[mq,gq].forEach(inp=>{
+  inp.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const v=inp.value.trim();if(!v)return;acHide(inp);
     const byCode=Object.values(items).find(it=>it.barcode&&it.barcode===v);
     if(byCode){inp.value='';openItem(byCode.id);return}
     $('q').value=v;inp.value='';stockFilter='all';go('stock')});
@@ -629,8 +652,11 @@ $('jMore').onclick=async()=>{const min=jAll[jAll.length-1].id;const {data,error}
 /* ================= ДУБЛИ ================= */
 let notDup=new Set();try{notDup=new Set(JSON.parse(localStorage.getItem('notdup')||'[]'))}catch(_){}
 const pairKey=(a,b)=>[a.id,b.id].sort().join('|');
-function findDupes(){
+let fdGen=-1,fdCache=[];
+function findDupes(){if(fdGen===GEN)return fdCache;fdGen=GEN;return fdCache=findDupes0()}
+function findDupes0(){
   const list=Object.values(items).filter(inStock);
+  list.forEach(it=>{if(!it._fold)it._fold={n:foldName(it.name),h:foldName(it.name_he),e:foldName(it.name_en)}});
   const idc=new Map(list.map(it=>[it.id,identity(it)]));
   const out=[];
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
@@ -646,7 +672,8 @@ function findDupes(){
 }
 function closeTxt(x,y){if(!x||!y)return false;if(x===y)return true;if(Math.min(x.length,y.length)<10)return false;return lev(x,y)<=(Math.min(x.length,y.length)>=20?2:1)}
 function isDup(a,b){
-  const na=foldName(a.name),nb=foldName(b.name),ha=foldName(a.name_he),hb=foldName(b.name_he),ea=foldName(a.name_en),eb=foldName(b.name_en);
+  const fa=a._fold||(a._fold={n:foldName(a.name),h:foldName(a.name_he),e:foldName(a.name_en)}),fb=b._fold||(b._fold={n:foldName(b.name),h:foldName(b.name_he),e:foldName(b.name_en)});
+  const na=fa.n,nb=fb.n,ha=fa.h,hb=fb.h,ea=fa.e,eb=fb.e;
   if(ha&&hb&&!closeTxt(ha,hb))return false;
   if(ea&&eb&&!closeTxt(ea,eb))return false;
   return closeTxt(na,nb)||(ha&&ha===hb&&(!ea||!eb||closeTxt(ea,eb)))||(ea&&ea===eb&&(!ha||!hb||closeTxt(ha,hb)));
@@ -684,7 +711,7 @@ $('dupList').onclick=async e=>{
   const [keep,drop]=kid?(kid===pr[0].id?[pr[0],pr[1]]:[pr[1],pr[0]]):keepFirst(pr[0],pr[1]);
   bt.disabled=true;
   try{
-    if(bt.dataset.dn!=null){notDup.add(pairKey(pr[0],pr[1]));try{localStorage.setItem('notdup',JSON.stringify([...notDup]))}catch(_){}}
+    if(bt.dataset.dn!=null){(notDup.add(pairKey(pr[0],pr[1]),bumpGen()));try{localStorage.setItem('notdup',JSON.stringify([...notDup]))}catch(_){}}
     else if(bt.dataset.dm!=null){await mergePair(keep.id,drop.id);toast(t('Объединено в «{n}». Вторая позиция убрана.',{n:keep.name}))}
     else{
       const qtyBefore=keep.qty;
