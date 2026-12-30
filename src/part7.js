@@ -16,6 +16,18 @@ const INJ_RE=/inj|ampoul|vial|זריק|אמפול|הזרק|инъек|ампул
 const guessGrp=it=>{const s=[it.name,it.name_he,it.name_en].filter(Boolean).join(' ');if(INJ_RE.test(s))return 'Инъекции';if(SUPPL_RE.test(s))return 'Добавки и витамины';const g=GUESS.find(([,re])=>re.test(s));return g?g[0]:null};
 /* корм из списка: единица по весу в названии (мешок в кг, банка в г) */
 const rowUnit=r=>{if(r.grp!=='Корма')return '';const m=String(r.en+' '+r.he).match(/(\d+(?:[.,]\d+)?)\s*(kg|кг|ק"ג|g\b|גרם|г\b)/i);return m?(/^(kg|кг|ק)/i.test(m[2])?'кг':'г'):''};
+/* позиция с ценой, которая, судя по спискам и названию, — то же самое (часто дубль, добавленный из списка обхода) */
+const nums=s=>(String(s||'').match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>x.replace(',','.')).sort().join(' ');
+const brand=s=>(String(s||'').toLowerCase().match(/[a-z]{3,}/)||[''])[0];
+function priceTwin(it){
+  const cands=new Set();
+  ROUNDS.forEach(L=>L.secs.forEach(S=>S.rows.forEach(r=>{if(r.ns)return;const m=rowMatches(r);if(m.includes(it))m.forEach(x=>{if(x!==it)cands.add(x)})})));
+  const priced=[...cands].filter(x=>x.sell_price!=null&&!isTier(x)&&nums(enOf(x)||heOf(x))===nums(enOf(it)||heOf(it)));
+  if(priced.length===1)return priced[0];
+  const b=brand(enOf(it)),n=nums(enOf(it));if(!b)return null;
+  const byName=Object.values(items).filter(x=>x!==it&&x.sell_price!=null&&!isTier(x)&&brand(enOf(x))===b&&nums(enOf(x))===n);
+  return byName.length===1?byName[0]:null;
+}
 const hasHe=s=>/[\u0590-\u05FF]/.test(s||''),hasLat=s=>/[A-Za-z]/.test(s||'');
 
 function checkIssues(){
@@ -55,7 +67,9 @@ function checkIssues(){
   });
   /* мехирон */
   st.forEach(it=>{
-    if(it.sell_price==null&&it.qty>0)S.price.push({its:[it],txt:t('Есть на складе, но нет цены для пациента')});
+    if(it.sell_price==null&&(it.qty>0||LISTED.has(it.id))){const tw=priceTwin(it);
+      S.price.push({its:tw?[it,tw]:[it],txt:tw?t('Нет цены для пациента. Похоже, это та же позиция, что «{n}» — там цена {p} ₪',{n:nm(tw),p:fmtN(tw.sell_price)}):t('Есть на складе, но нет цены для пациента'),
+        fix:tw&&isAdmin?{l:t('Объединить с «{n}» (цена сохранится)',{n:nm(tw)}),f:()=>mergePair(tw.id,it.id)}:null})}
     else if(it.sell_price!=null&&it.buy_price!=null&&+it.sell_price<+it.buy_price)S.price.push({its:[it],txt:t('Цена для пациента ₪{s} ниже закупки ₪{b}',{s:fmtM(it.sell_price),b:fmtM(it.buy_price)})});
     if(it.sell_unit!=null&&it.sell_price!=null&&it.per_pack>1&&+it.sell_unit*it.per_pack<+it.sell_price*0.5)S.price.push({its:[it],txt:t('Цена за штуку × {n} заметно меньше цены за упаковку — проверьте',{n:fmtN(it.per_pack)})});
   });
